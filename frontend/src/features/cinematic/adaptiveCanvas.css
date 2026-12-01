@@ -1,0 +1,4 @@
+.adaptive-canvas{position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
+.adaptive-canvas-surface{position:relative;display:block;width:100%!important;height:100%!important;min-width:0;min-height:0}
+.adaptive-canvas-fallback{position:absolute;z-index:40;inset:0;display:flex;min-width:0;min-height:0;overflow:hidden}
+.adaptive-canvas[data-renderer-state="context-lost"]>.adaptive-canvas-surface{visibility:hidden}

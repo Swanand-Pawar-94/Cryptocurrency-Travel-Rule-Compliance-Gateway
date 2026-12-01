@@ -1,0 +1,875 @@
+:root {
+  --type-page-title: clamp(1.875rem, 1.7rem + 0.7vw, 2.25rem);
+  --type-section-title: clamp(1.25rem, 1.15rem + 0.35vw, 1.5rem);
+  --type-card-title: 1.125rem;
+  --type-body: 0.9375rem;
+  --type-control: 0.875rem;
+  --type-meta: 0.75rem;
+  --space-panel: 1.25rem;
+}
+
+body { font-size: 16px; }
+
+
+/* Raise legacy micro-type to a readable floor; semantic sizes below refine it. */
+.app-shell .activity-main span,
+.app-shell .activity-main strong,
+.app-shell .activity-row time,
+.app-shell .admin-user-control select,
+.app-shell .admin-user-name small,
+.app-shell .admin-user-name strong,
+.app-shell .admin-users-empty span,
+.app-shell .admin-vasp-id,
+.app-shell .advanced-filter-field,
+.app-shell .advanced-filter-field input,
+.app-shell .advanced-filter-field select,
+.app-shell .api-status,
+.app-shell .api-status strong,
+.app-shell .app-footer,
+.app-shell .approval-note,
+.app-shell .aside-card>p,
+.app-shell .aside-disclaimer p,
+.app-shell .aside-line,
+.app-shell .aside-line strong,
+.app-shell .audit-detail-grid pre,
+.app-shell .audit-detail-grid>div>span,
+.app-shell .audit-detail-grid>div>strong,
+.app-shell .back-link,
+.app-shell .block-subtext,
+.app-shell .brand-text small,
+.app-shell .btn-sm,
+.app-shell .chart-footnote,
+.app-shell .chart-label,
+.app-shell .complete-card p,
+.app-shell .complete-card strong,
+.app-shell .compliance-tile>div,
+.app-shell .compliance-tile>small,
+.app-shell .crumb,
+.app-shell .dashboard-note,
+.app-shell .dashboard-recent-card .status-badge,
+.app-shell .decision-confirm-note,
+.app-shell .decision-note-label,
+.app-shell .decision-note-label textarea,
+.app-shell .demo-mode-badge,
+.app-shell .detail-fields>div>span,
+.app-shell .distribution-label,
+.app-shell .donut-center span,
+.app-shell .donut-legend>div,
+.app-shell .empty-state p,
+.app-shell .error-panel p,
+.app-shell .exchange-3d-label span,
+.app-shell .exchange-3d-label strong,
+.app-shell .exchange-explainability-note,
+.app-shell .exchange-fallback-caption,
+.app-shell .exchange-fallback-gateway text,
+.app-shell .exchange-fallback-mobile-labels span,
+.app-shell .exchange-fallback-mobile-labels strong,
+.app-shell .exchange-fallback-node text,
+.app-shell .exchange-fallback-node text.node-name,
+.app-shell .exchange-fallback-retry,
+.app-shell .exchange-gateway-label,
+.app-shell .exchange-node-switcher button,
+.app-shell .exchange-profile-value>span,
+.app-shell .exchange-profile-value>strong,
+.app-shell .exchange-reset-button,
+.app-shell .exchange-scene-disclaimer,
+.app-shell .exchange-scene-tools>span,
+.app-shell .exchange-status-light,
+.app-shell .exchange-summary span,
+.app-shell .exchange-summary strong,
+.app-shell .exchange-telemetry-reference,
+.app-shell .exchange-timeline-copy small,
+.app-shell .exchange-timeline-copy strong,
+.app-shell .exchange-timeline-empty,
+.app-shell .eyebrow,
+.app-shell .field-error-text,
+.app-shell .field-hint,
+.app-shell .field-label,
+.app-shell .filter-select select,
+.app-shell .filter-toggle>span,
+.app-shell .finding-detail-grid span,
+.app-shell .finding-detail-grid strong,
+.app-shell .finding-explanation p,
+.app-shell .finding-guidance p,
+.app-shell .finding-guidance strong,
+.app-shell .finding-matrix tbody th small,
+.app-shell .finding-matrix tbody th span,
+.app-shell .finding-matrix td,
+.app-shell .finding-matrix th,
+.app-shell .finding-reason,
+.app-shell .finding-reason small,
+.app-shell .finding-resolution-note p,
+.app-shell .finding-resolution-note small,
+.app-shell .finding-resolution-note strong,
+.app-shell .finding-route,
+.app-shell .finding-route>small,
+.app-shell .flow-current-status>span,
+.app-shell .flow-history li p,
+.app-shell .flow-history li time,
+.app-shell .flow-history li>div strong,
+.app-shell .flow-history-empty,
+.app-shell .flow-meta-row,
+.app-shell .flow-mini i,
+.app-shell .flow-mini>div:not(.flow-line),
+.app-shell .flow-node small,
+.app-shell .flow-node strong,
+.app-shell .flow-node>div>span,
+.app-shell .flow-panel-empty p,
+.app-shell .flow-panel-error,
+.app-shell .flow-panel-heading p,
+.app-shell .form-aside-foot,
+.app-shell .form-error,
+.app-shell .form-error-card p,
+.app-shell .form-section-heading p,
+.app-shell .gateway-core-icon~small,
+.app-shell .gateway-core-lock,
+.app-shell .gateway-flow-indicator,
+.app-shell .gateway-visual-caption,
+.app-shell .gateway-visual-core>small,
+.app-shell .gateway-visual-core>strong,
+.app-shell .gateway-visual-fallback.is-compact .gateway-core-lock,
+.app-shell .gateway-visual-fallback.is-compact .gateway-visual-node strong,
+.app-shell .gateway-visual-fallback.is-decorative .gateway-visual-node strong,
+.app-shell .gateway-visual-node small,
+.app-shell .gateway-visual-node span,
+.app-shell .gateway-visual-node strong,
+.app-shell .global-search kbd,
+.app-shell .history-count,
+.app-shell .identity-banner p,
+.app-shell .identity-field-list span,
+.app-shell .identity-footnote,
+.app-shell .identity-standard-note p,
+.app-shell .identity-standard-note strong,
+.app-shell .identity-type-card>p,
+.app-shell .inline-notice,
+.app-shell .matrix-cell,
+.app-shell .metric-label,
+.app-shell .metric-note,
+.app-shell .modal-copy,
+.app-shell .modal-head p,
+.app-shell .mono-link,
+.app-shell .mono-link small,
+.app-shell .mono-text,
+.app-shell .muted-block,
+.app-shell .nav-caption,
+.app-shell .network-banner p,
+.app-shell .network-banner-meta span,
+.app-shell .network-overview-card p,
+.app-shell .optional-details summary,
+.app-shell .optional-details summary span,
+.app-shell .pagination-row,
+.app-shell .payload-access-card p,
+.app-shell .payload-preview,
+.app-shell .period-select select,
+.app-shell .preferences-card>p,
+.app-shell .privacy-note,
+.app-shell .record-count,
+.app-shell .reject-card p,
+.app-shell .reject-card strong,
+.app-shell .request-finding p,
+.app-shell .request-finding>div small,
+.app-shell .request-finding>div strong,
+.app-shell .request-finding>small,
+.app-shell .risk-band-foot,
+.app-shell .risk-band-row,
+.app-shell .risk-disclaimer,
+.app-shell .risk-disclaimer p,
+.app-shell .risk-gauge-center small,
+.app-shell .risk-level,
+.app-shell .risk-score-card>.text-link,
+.app-shell .risk-score-card>div:first-child p,
+.app-shell .risk-score-pill,
+.app-shell .risk-score-pill small,
+.app-shell .risk-severity-row,
+.app-shell .risk-severity-row strong,
+.app-shell .risk-unavailable,
+.app-shell .route-banner>div:nth-child(2) span,
+.app-shell .route-banner>div:nth-child(2) strong,
+.app-shell .route-node,
+.app-shell .row-action,
+.app-shell .search-box input,
+.app-shell .section-kicker,
+.app-shell .secure-bullets span,
+.app-shell .secure-label,
+.app-shell .select-request-button,
+.app-shell .select-request-button small,
+.app-shell .settings-help,
+.app-shell .settings-line>span,
+.app-shell .settings-line>strong,
+.app-shell .severity-summary-row,
+.app-shell .severity-summary-total,
+.app-shell .sort-button,
+.app-shell .sphere-api-notice,
+.app-shell .sphere-brand small,
+.app-shell .sphere-brand strong,
+.app-shell .sphere-control,
+.app-shell .sphere-core-copy > span,
+.app-shell .sphere-core-copy small,
+.app-shell .sphere-core-copy strong,
+.app-shell .sphere-corner-stamp,
+.app-shell .sphere-dashboard-link,
+.app-shell .sphere-dashboard-window-bar,
+.app-shell .sphere-dashboard-window-bar small,
+.app-shell .sphere-dashboard-window-bar strong,
+.app-shell .sphere-direction small,
+.app-shell .sphere-direction strong,
+.app-shell .sphere-direction strong i,
+.app-shell .sphere-dom-fallback-message,
+.app-shell .sphere-dom-fallback-message button,
+.app-shell .sphere-dom-fallback-message strong,
+.app-shell .sphere-interaction-hint small,
+.app-shell .sphere-interaction-hint strong,
+.app-shell .sphere-loading,
+.app-shell .sphere-nav-window > i,
+.app-shell .sphere-nav-window small,
+.app-shell .sphere-nav-window strong,
+.app-shell .sphere-overline,
+.app-shell .sphere-page-loading,
+.app-shell .sphere-peer-row,
+.app-shell .sphere-peer-row b,
+.app-shell .sphere-selected-label > span,
+.app-shell .sphere-selected-label strong,
+.app-shell .sphere-signin,
+.app-shell .sphere-source-tag,
+.app-shell .sphere-top-context,
+.app-shell .sphere-webgl-fallback,
+.app-shell .sphere-webgl-fallback button,
+.app-shell .sphere-window-action,
+.app-shell .sphere-window-action span,
+.app-shell .sphere-window-audit-list small,
+.app-shell .sphere-window-audit-list strong,
+.app-shell .sphere-window-empty > span,
+.app-shell .sphere-window-empty p,
+.app-shell .sphere-window-footnote,
+.app-shell .sphere-window-headcopy small,
+.app-shell .sphere-window-headcopy strong,
+.app-shell .sphere-window-kv,
+.app-shell .sphere-window-kv strong,
+.app-shell .sphere-window-list > div,
+.app-shell .sphere-window-list b,
+.app-shell .sphere-window-mini-metrics,
+.app-shell .sphere-window-schema,
+.app-shell .sphere-window-security-state,
+.app-shell .sphere-window-stat span,
+.app-shell .sphere-window-status,
+.app-shell .sphere-workspace-hint,
+.app-shell .sphere-workspace-hint small,
+.app-shell .sphere-workspace-label,
+.app-shell .sphere-workspace-label strong,
+.app-shell .sphere-workspace-orientation small,
+.app-shell .sphere-workspace-orientation strong,
+.app-shell .sphere-workspace-reset,
+.app-shell .sphere-workspace-step,
+.app-shell .status-badge,
+.app-shell .visualizer-sidebar-link,
+.app-shell .transaction-route-stops>div span,
+.app-shell .transaction-route-stops>div strong,
+.app-shell .transaction-route-facts small,
+.app-shell .transaction-route-facts>span strong,
+.app-shell .transaction-route-history .timeline-title,
+.app-shell .transaction-route-history .timeline-content time,
+.app-shell .step-index,
+.app-shell .tab-button,
+.app-shell .tab-button span,
+.app-shell .table-toolbar>select,
+.app-shell .text-link,
+.app-shell .timeline-content p,
+.app-shell .timeline-content time,
+.app-shell .timeline-title,
+.app-shell .toast,
+.app-shell .top-user span,
+.app-shell .transaction-route small,
+.app-shell .transaction-route strong,
+.app-shell .user-active-state,
+.app-shell .vasp-card-foot,
+.app-shell .vasp-id,
+.app-shell .vasp-integration-label,
+.app-shell .version-label,
+.app-shell .workflow-access-note,
+.app-shell .workflow-api-result>div strong,
+.app-shell .workflow-api-result>div:not(.workflow-result-heading):not(.workflow-findings):not(.workflow-next-step):not(.workflow-live-error),
+.app-shell .workflow-correction-note,
+.app-shell .workflow-demo-disclaimer,
+.app-shell .workflow-demo-inputs label,
+.app-shell .workflow-demo-route small,
+.app-shell .workflow-demo-tag,
+.app-shell .workflow-event-list small,
+.app-shell .workflow-event-list strong,
+.app-shell .workflow-field-error,
+.app-shell .workflow-findings,
+.app-shell .workflow-findings b,
+.app-shell .workflow-findings small,
+.app-shell .workflow-help,
+.app-shell .workflow-live-error small,
+.app-shell .workflow-live-error strong,
+.app-shell .workflow-next-step,
+.app-shell .workflow-note-input,
+.app-shell .workflow-polling-note,
+.app-shell .workflow-request-reference code,
+.app-shell .workflow-scenario-note,
+.app-shell .workflow-status,
+.app-shell .workspace-chip small,
+.app-shell td,
+.app-shell td strong,
+.app-shell td>small,
+.app-shell th,
+.cinematic-page .broken-channel small,
+.cinematic-page .cin-brand small,
+.cinematic-page .cin-brand strong,
+.cinematic-page .cin-button,
+.cinematic-page .cin-footer,
+.cinematic-page .cin-kicker,
+.cinematic-page .cin-nav-launch,
+.cinematic-page .cin-nav-links>a:not(.cin-nav-launch),
+.cinematic-page .cin-status,
+.cinematic-page .demo-data-grid label input,
+.cinematic-page .demo-data-grid label select,
+.cinematic-page .demo-data-grid small,
+.cinematic-page .demo-data-grid strong,
+.cinematic-page .demo-data-grid>div>span,
+.cinematic-page .demo-data-grid>label>span,
+.cinematic-page .demo-disclaimer,
+.cinematic-page .demo-honesty-note p,
+.cinematic-page .demo-live-error small,
+.cinematic-page .demo-live-error strong,
+.cinematic-page .demo-mode-tag,
+.cinematic-page .demo-participants .floating-card-copy strong,
+.cinematic-page .demo-progress small,
+.cinematic-page .demo-progress strong,
+.cinematic-page .demo-reference,
+.cinematic-page .demo-reference-row code,
+.cinematic-page .demo-reference-row>span,
+.cinematic-page .demo-result-step small,
+.cinematic-page .demo-result-step strong,
+.cinematic-page .demo-step-check,
+.cinematic-page .encryption-code,
+.cinematic-page .finale-stats small,
+.cinematic-page .finale-stats strong,
+.cinematic-page .finale-stats>div>span,
+.cinematic-page .finale-status,
+.cinematic-page .floating-card-copy em,
+.cinematic-page .floating-card-copy small,
+.cinematic-page .gateway-core-icon~small,
+.cinematic-page .gateway-core-lock,
+.cinematic-page .gateway-diagram-node>small,
+.cinematic-page .gateway-diagram-state,
+.cinematic-page .gateway-flow-indicator,
+.cinematic-page .gateway-visual-caption,
+.cinematic-page .gateway-visual-core>small,
+.cinematic-page .gateway-visual-core>strong,
+.cinematic-page .gateway-visual-fallback.is-compact .gateway-core-lock,
+.cinematic-page .gateway-visual-fallback.is-compact .gateway-visual-node strong,
+.cinematic-page .gateway-visual-fallback.is-decorative .gateway-visual-node strong,
+.cinematic-page .gateway-visual-node small,
+.cinematic-page .gateway-visual-node span,
+.cinematic-page .gateway-visual-node strong,
+.cinematic-page .hero-eyebrow,
+.cinematic-page .hero-meta,
+.cinematic-page .hero-orbit-label,
+.cinematic-page .hero-orbit-label small,
+.cinematic-page .holo-data-row small,
+.cinematic-page .holo-data-row strong,
+.cinematic-page .holo-eyebrow,
+.cinematic-page .holo-route-row>span:not(.holo-lock),
+.cinematic-page .interop-caveat,
+.cinematic-page .interop-caveat p,
+.cinematic-page .interop-standard small,
+.cinematic-page .interop-standard strong,
+.cinematic-page .interop-standard>span,
+.cinematic-page .interop-transform>span,
+.cinematic-page .interop-vasp small,
+.cinematic-page .interop-vasp strong,
+.cinematic-page .interop-vasp>span,
+.cinematic-page .live-demo-heading .cin-kicker,
+.cinematic-page .live-demo-topline .cin-status,
+.cinematic-page .live-demo-topline>span:first-child,
+.cinematic-page .network-node-text small,
+.cinematic-page .network-node-text strong,
+.cinematic-page .node-detail-panel .holo-eyebrow,
+.cinematic-page .node-detail-panel p,
+.cinematic-page .problem-data-tag,
+.cinematic-page .problem-network-title,
+.cinematic-page .problem-network-title small,
+.cinematic-page .problem-note,
+.cinematic-page .scroll-cue,
+.cinematic-page .section-side-note,
+.cinematic-page .security-boundary,
+.cinematic-page .security-index,
+.cinematic-page .security-panel-row>div p,
+.cinematic-page .security-panel-row>div strong,
+.cinematic-page .simulation-progress-head,
+.cinematic-page .simulation-progress-track>span,
+.cinematic-page .simulation-progress-track>span>i,
+.cinematic-page .solution-connector small,
+.cinematic-page .solution-facts,
+.cinematic-page .sphere-api-notice,
+.cinematic-page .sphere-brand small,
+.cinematic-page .sphere-brand strong,
+.cinematic-page .sphere-control,
+.cinematic-page .sphere-core-copy > span,
+.cinematic-page .sphere-core-copy small,
+.cinematic-page .sphere-core-copy strong,
+.cinematic-page .sphere-corner-stamp,
+.cinematic-page .sphere-dashboard-link,
+.cinematic-page .sphere-direction small,
+.cinematic-page .sphere-direction strong,
+.cinematic-page .sphere-direction strong i,
+.cinematic-page .sphere-interaction-hint small,
+.cinematic-page .sphere-interaction-hint strong,
+.cinematic-page .sphere-loading,
+.cinematic-page .sphere-overline,
+.cinematic-page .sphere-peer-row,
+.cinematic-page .sphere-peer-row b,
+.cinematic-page .sphere-selected-label > span,
+.cinematic-page .sphere-selected-label strong,
+.cinematic-page .sphere-signin,
+.cinematic-page .sphere-source-tag,
+.cinematic-page .sphere-top-context,
+.cinematic-page .sphere-webgl-fallback,
+.cinematic-page .sphere-webgl-fallback button,
+.cinematic-page .sphere-window-action,
+.cinematic-page .sphere-window-action span,
+.cinematic-page .sphere-window-audit-list small,
+.cinematic-page .sphere-window-audit-list strong,
+.cinematic-page .sphere-window-empty > span,
+.cinematic-page .sphere-window-empty p,
+.cinematic-page .sphere-window-footnote,
+.cinematic-page .sphere-window-headcopy small,
+.cinematic-page .sphere-window-headcopy strong,
+.cinematic-page .sphere-window-kv,
+.cinematic-page .sphere-window-kv strong,
+.cinematic-page .sphere-window-list > div,
+.cinematic-page .sphere-window-list b,
+.cinematic-page .sphere-window-mini-metrics,
+.cinematic-page .sphere-window-schema,
+.cinematic-page .sphere-window-security-state,
+.cinematic-page .sphere-window-stat span,
+.cinematic-page .sphere-window-status,
+.cinematic-page .transaction-overlay>p,
+.cinematic-page .workflow-boundary,
+.cinematic-page .workflow-step h3,
+.cinematic-page .workflow-step p,
+.cinematic-page .workflow-step-number { font-size: 12px; line-height: 1.4; }
+.auth-bottom,
+.auth-brand small,
+.auth-divider,
+.auth-eyebrow,
+.auth-form>label,
+.auth-security,
+.auth-security small,
+.auth-signup,
+.orbit-node,
+.showcase-copy .eyebrow,
+.showcase-foot { font-size: 12px; line-height: 1.4; }
+/* Shared application chrome and page hierarchy. */
+.app-shell { font-size: 16px; }
+.app-shell .sidebar { padding: 24px 15px 18px; }
+.app-shell .brand-text strong { font-size: 15px; }
+.app-shell .brand-text small { font-size: 11px; letter-spacing: 0.08em; }
+.app-shell .workspace-chip { margin-block: 24px; padding: 14px 11px; }
+.app-shell .workspace-chip strong { font-size: 14px; }
+.app-shell .workspace-chip small { font-size: 12px; letter-spacing: 0.02em; }
+.app-shell .nav-caption { padding-bottom: 11px; font-size: 11px; letter-spacing: 0.12em; }
+.app-shell .side-nav { gap: 6px; }
+.app-shell .nav-link { min-height: 46px; height: auto; gap: 13px; font-size: 15px; }
+.app-shell .nav-link svg { width: 20px; height: 20px; }
+.app-shell .api-status { min-height: 44px; height: auto; font-size: 12px; }
+.app-shell .api-status strong { font-size: 13px; }
+.app-shell .visualizer-sidebar-link { min-height: 44px; font-size: 12px; }
+.app-shell .collapse-button { min-height: 40px; font-size: 13px; }
+.app-shell .version-label { font-size: 11px; }
+.app-shell .topbar { min-height: 68px; }
+.app-shell .crumb { font-size: 13px; }
+.app-shell .global-search { height: 42px; }
+.app-shell .global-search input { font-size: 14px; }
+.app-shell .global-search kbd { font-size: 11px; }
+.app-shell .secure-label { font-size: 11px; }
+.app-shell .top-user strong { font-size: 13px; }
+.app-shell .top-user span { font-size: 12px; }
+.app-shell .main-content { max-width: 1680px; padding: 30px 34px 38px; }
+.app-shell .app-footer { min-height: 46px; font-size: 11px; }
+
+.app-shell .page-heading { align-items: flex-end; gap: 24px; margin-bottom: 30px; }
+.app-shell .page-heading h1 { margin: 8px 0 8px; font-size: var(--type-page-title); line-height: 1.12; letter-spacing: -0.03em; }
+.app-shell .page-heading p { max-width: 760px; font-size: 15px; line-height: 1.6; }
+.app-shell .eyebrow,
+.app-shell .section-kicker { font-size: 12px; letter-spacing: 0.1em; line-height: 1.4; }
+.app-shell .card-heading h2,
+.app-shell .detail-card-head h2,
+.app-shell .card h2,
+.app-shell .card h3 { font-size: var(--type-card-title); line-height: 1.3; }
+.app-shell .card-heading h2,
+.app-shell .detail-card-head h2 { margin-top: 6px; }
+.app-shell .card p,
+.app-shell .page-wrap p { font-size: var(--type-body); line-height: 1.55; }
+.app-shell .metric-grid { gap: 16px; }
+.app-shell .metric-card { min-height: 154px; padding: 18px; }
+.app-shell .metric-label { font-size: 13px; line-height: 1.4; }
+.app-shell .metric-value { font-size: 28px; line-height: 1.15; }
+.app-shell .metric-note { margin-top: 7px; font-size: 12px; line-height: 1.45; white-space: normal; overflow: visible; }
+.app-shell .dashboard-note { gap: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.5; }
+.app-shell .empty-state h3 { font-size: 17px; }
+.app-shell .empty-state p { font-size: 14px; }
+.app-shell .loading,
+.app-shell .error-panel strong { font-size: 14px; }
+.app-shell .error-panel p { font-size: 14px; line-height: 1.5; }
+
+/* Common controls, forms, dialogs, and feedback. */
+.app-shell .btn { min-height: 42px; padding-inline: 16px; font-size: 14px; }
+.app-shell .btn-sm { min-height: 38px; padding-inline: 13px; font-size: 13px; }
+.app-shell .status-badge { gap: 7px; padding: 6px 10px; font-size: 12px; line-height: 1.25; }
+.app-shell .search-box { min-height: 44px; height: 44px; gap: 10px; padding-inline: 12px; }
+.app-shell .search-box input,
+.app-shell .filter-select select,
+.app-shell .table-toolbar > select { min-height: 42px; font-size: 14px; }
+.app-shell .filter-select { min-height: 44px; height: auto; gap: 9px; padding-inline: 12px; }
+.app-shell .record-count,
+.app-shell .chart-label,
+.app-shell .history-count,
+.app-shell .mono-link,
+.app-shell .mono-text,
+.app-shell .route-node { font-size: 12px; line-height: 1.4; }
+.app-shell .transaction-route-stops>div span,
+.app-shell .transaction-route-facts small { font-size: 11px; line-height: 1.4; }
+.app-shell .transaction-route-stops>div strong,
+.app-shell .transaction-route-facts>span strong,
+.app-shell .transaction-route-history .timeline-title,
+.app-shell .transaction-route-history .timeline-content time { font-size: 12px; line-height: 1.4; }
+.app-shell .text-link,
+.app-shell .row-action { font-size: 13px; }
+.app-shell table { min-width: 760px; }
+.app-shell th { padding: 14px 15px; font-size: 12px; line-height: 1.4; letter-spacing: 0.06em; }
+.app-shell td { padding: 14px 15px; font-size: 14px; line-height: 1.45; }
+.app-shell td strong { font-size: 14px; }
+.app-shell td > small,
+.app-shell .mono-link small { font-size: 12px; line-height: 1.4; }
+.app-shell .table-toolbar { gap: 12px; padding: 16px 18px; }
+.app-shell .pagination-row { gap: 12px; padding: 14px 18px; font-size: 13px; line-height: 1.4; }
+.app-shell .pagination-row > div { gap: 8px; }
+.app-shell .field-label { gap: 8px; font-size: 14px; line-height: 1.4; }
+.app-shell .field-label input,
+.app-shell .field-label select,
+.app-shell .assign-form input,
+.app-shell .input-shell { min-height: 44px; height: auto; padding-inline: 12px; }
+.app-shell .field-label textarea { min-height: 104px; font: inherit; }
+.app-shell .input-shell input,
+.app-shell .auth-form .input-shell input,
+.app-shell .decision-note-label textarea { font-size: 15px; }
+.app-shell .field-label small,
+.app-shell .field-hint { font-size: 12px; line-height: 1.45; }
+.app-shell .modal { padding: 24px; }
+.app-shell .modal-head h2 { font-size: 21px; line-height: 1.3; }
+.app-shell .modal-head p,
+.app-shell .modal-copy { font-size: 14px; line-height: 1.55; }
+.app-shell .modal-form { gap: 16px; }
+.app-shell .modal-actions { gap: 10px; }
+.app-shell .toast,
+.app-shell .inline-notice,
+.app-shell .risk-disclaimer,
+.app-shell .privacy-note,
+.app-shell .approval-note { font-size: 13px; line-height: 1.5; }
+.app-shell .risk-disclaimer strong { font-size: 14px; }
+.app-shell .risk-disclaimer p { font-size: 13px; }
+
+/* Transaction list, selected route, lifecycle, and event timeline. */
+.app-shell .transaction-toolbar { gap: 12px; }
+.app-shell .transaction-toolbar .search-box { min-width: min(100%, 340px); }
+.app-shell .flow-panel { padding: 22px 24px; margin-bottom: 18px; }
+.app-shell .flow-panel-empty { min-height: 160px; }
+.app-shell .flow-panel-empty h2,
+.app-shell .flow-panel-heading h2 { margin: 6px 0 8px; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; }
+.app-shell .flow-panel-empty p,
+.app-shell .flow-panel-heading p { font-size: 15px; line-height: 1.55; }
+.app-shell .flow-panel-heading { align-items: flex-start; gap: 20px; }
+.app-shell .flow-current-status > span { font-size: 12px; }
+.app-shell .flow-node { min-height: 82px; gap: 12px; padding: 14px; }
+.app-shell .flow-node-icon { width: 38px; height: 38px; font-size: 14px; }
+.app-shell .flow-node small,
+.app-shell .flow-node > div > span { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.app-shell .flow-node strong { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.app-shell .flow-history { gap: 12px; padding: 4px 0 8px; }
+.app-shell .flow-history li { grid-template-columns: 10px minmax(160px, 1fr); min-width: 210px; max-width: 310px; gap: 10px; padding: 12px; }
+.app-shell .flow-history li > div strong { font-size: 13px; line-height: 1.35; }
+.app-shell .flow-history li p { margin-top: 6px; font-size: 13px; line-height: 1.45; }
+.app-shell .flow-history li time { font-size: 12px; line-height: 1.4; }
+.app-shell .flow-history-empty,
+.app-shell .flow-panel-error { font-size: 14px; line-height: 1.5; }
+.app-shell .flow-table { min-width: 1180px; }
+.app-shell .sort-button { min-height: 40px; font-size: 13px; line-height: 1.35; }
+.app-shell .advanced-filter-field,
+.app-shell .advanced-filter-field select,
+.app-shell .advanced-filter-field input { font-size: 13px; line-height: 1.4; }
+.app-shell .filter-toggle > span { font-size: 12px; }
+.app-shell .select-request-button { font-size: 13px; }
+.app-shell .select-request-button small { font-size: 12px; }
+
+/* The detailed 3D route keeps its status colors and uses the same legible scale. */
+.app-shell .exchange-visualization { gap: 16px; }
+.app-shell .exchange-visual-heading,
+.app-shell .exchange-card-heading { gap: 14px; }
+.app-shell .exchange-visual-heading h3 { margin-top: 6px; font-size: 20px; line-height: 1.3; }
+.app-shell .exchange-status-light { max-width: 65%; gap: 8px; padding: 9px 12px; font-size: 12px; line-height: 1.35; }
+.app-shell .exchange-scene-frame { height: 390px; min-height: 330px; }
+.app-shell .exchange-scene-tools { gap: 10px; }
+.app-shell .exchange-scene-tools > span,
+.app-shell .exchange-reset-button { min-height: 38px; gap: 8px; padding: 7px 11px; font-size: 12px; line-height: 1.35; }
+.app-shell .exchange-scene-tools > span { max-width: calc(100% - 120px); white-space: normal; }
+.app-shell .exchange-scene-disclaimer { min-height: 34px; gap: 8px; padding: 8px 12px; font-size: 12px; line-height: 1.45; }
+.app-shell .exchange-3d-label { min-width: 150px; gap: 4px; padding: 8px 11px; }
+.app-shell .exchange-3d-label span { font-size: 12px; line-height: 1.3; }
+.app-shell .exchange-3d-label strong { max-width: 190px; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.app-shell .exchange-gateway-label { gap: 6px; padding: 7px 9px; font-size: 11px; line-height: 1.3; }
+.app-shell .exchange-information-grid { gap: 14px; }
+.app-shell .exchange-selected-node,
+.app-shell .exchange-transaction-telemetry,
+.app-shell .exchange-timeline-wrap { padding: 16px; }
+.app-shell .exchange-node-switcher { gap: 5px; padding: 3px; }
+.app-shell .exchange-node-switcher button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.app-shell .exchange-selected-node h4 { margin: 12px 0 10px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.app-shell .exchange-profile-grid,
+.app-shell .exchange-telemetry-grid { gap: 8px 16px; }
+.app-shell .exchange-profile-value { gap: 5px; padding: 7px 0; }
+.app-shell .exchange-profile-value > span { font-size: 12px; line-height: 1.4; }
+.app-shell .exchange-profile-value > strong { font-size: 14px; line-height: 1.45; overflow: visible; overflow-wrap: anywhere; }
+.app-shell .exchange-telemetry-reference { max-width: 68%; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.app-shell .exchange-timeline { gap: 8px; margin-top: 16px; padding-bottom: 8px; }
+.app-shell .exchange-timeline li { grid-template-columns: 34px minmax(150px, 1fr); gap: 10px; min-width: 200px; min-height: 58px; }
+.app-shell .exchange-timeline-icon { width: 32px; height: 32px; }
+.app-shell .exchange-timeline-copy { gap: 5px; }
+.app-shell .exchange-timeline-copy strong { font-size: 13px; line-height: 1.4; }
+.app-shell .exchange-timeline-copy small { font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.app-shell .exchange-timeline-copy em { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.app-shell .exchange-timeline-empty { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+.app-shell .exchange-explainability-note { gap: 8px; font-size: 12px; line-height: 1.5; }
+.app-shell .exchange-fallback-node text,
+.app-shell .exchange-fallback-gateway text { font-size: 12px; }
+.app-shell .exchange-fallback-node text.node-name { font-size: 14px; }
+.app-shell .exchange-fallback-gateway text { font-size: 12px; }
+.app-shell .exchange-fallback-caption,
+.app-shell .exchange-fallback-retry { gap: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.35; }
+.app-shell .exchange-fallback-mobile-labels { gap: 12px; }
+.app-shell .exchange-fallback-mobile-labels button { gap: 4px; padding: 7px; }
+.app-shell .exchange-fallback-mobile-labels span { font-size: 11px; line-height: 1.3; }
+.app-shell .exchange-fallback-mobile-labels strong { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* Authenticated 3D sphere panels and controls. */
+.app-shell .sphere-topbar { min-height: 78px; height: auto; padding-block: 10px; }
+.app-shell .sphere-brand strong { font-size: 13px; }
+.app-shell .sphere-brand small { font-size: 11px; }
+.app-shell .sphere-top-context { font-size: 11px; }
+.app-shell .sphere-signin,
+.app-shell .sphere-dashboard-link { min-height: 40px; padding: 9px 12px; font-size: 12px; }
+.app-shell .sphere-overline { font-size: 11px; letter-spacing: 0.08em; }
+.app-shell .sphere-core-copy { width: 260px; gap: 8px; }
+.app-shell .sphere-core-copy > span { font-size: 12px; }
+.app-shell .sphere-core-copy strong { font-size: 17px; line-height: 1.25; }
+.app-shell .sphere-core-copy small { gap: 8px; font-size: 11px; }
+.app-shell .sphere-direction small,
+.app-shell .sphere-interaction-hint small { font-size: 11px; line-height: 1.4; }
+.app-shell .sphere-direction strong,
+.app-shell .sphere-interaction-hint strong { font-size: 12px; line-height: 1.4; }
+.app-shell .sphere-control { min-height: 40px; gap: 7px; padding-inline: 11px; font-size: 12px; }
+.app-shell .sphere-selected-label > span { font-size: 11px; }
+.app-shell .sphere-selected-label strong { font-size: 14px; }
+.app-shell .sphere-window { width: 254px; min-height: 184px; padding: 15px 16px 13px; font-size: 12px; }
+.app-shell .sphere-window.is-selected { width: 292px; min-height: 208px; }
+.app-shell .sphere-window-head { gap: 10px; }
+.app-shell .sphere-window-icon { width: 34px; height: 34px; }
+.app-shell .sphere-window-headcopy small { font-size: 11px; line-height: 1.3; }
+.app-shell .sphere-window-headcopy strong { font-size: 14px; line-height: 1.35; }
+.app-shell .sphere-source-tag { font-size: 11px; padding: 4px 6px; }
+.app-shell .sphere-window-content { min-height: 105px; gap: 9px; padding-block: 11px 9px; }
+.app-shell .sphere-window-stat strong { font-size: 26px; line-height: 1; }
+.app-shell .sphere-window-stat span,
+.app-shell .sphere-window-mini-metrics,
+.app-shell .sphere-peer-row,
+.app-shell .sphere-window-list > div,
+.app-shell .sphere-window-kv,
+.app-shell .sphere-window-security-state { font-size: 12px; line-height: 1.45; }
+.app-shell .sphere-peer-row b,
+.app-shell .sphere-window-list b,
+.app-shell .sphere-window-kv strong { max-width: 65%; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.app-shell .sphere-window-footnote,
+.app-shell .sphere-window-empty p { font-size: 12px; line-height: 1.45; }
+.app-shell .sphere-window-empty > span,
+.app-shell .sphere-window-status,
+.app-shell .sphere-window-schema,
+.app-shell .sphere-window-security-state { font-size: 11px; line-height: 1.4; }
+.app-shell .sphere-window-audit-list strong,
+.app-shell .sphere-window-audit-list small { font-size: 11px; line-height: 1.4; }
+.app-shell .sphere-window-action { min-height: 28px; font-size: 11px; }
+.app-shell .sphere-dashboard-window-bar { min-height: 46px; gap: 12px; padding-inline: 16px; font-size: 12px; }
+.app-shell .sphere-dashboard-window-bar strong { font-size: 14px; }
+.app-shell .sphere-dashboard-window-bar small { font-size: 12px; }
+.app-shell .sphere-dashboard-window-content > .page-wrap { padding: 24px 28px 32px; }
+.app-shell .sphere-nav-window { width: 242px; min-height: 82px; gap: 12px; padding: 12px 14px; }
+.app-shell .sphere-nav-window-icon { width: 36px; height: 36px; }
+.app-shell .sphere-nav-window strong { font-size: 14px; line-height: 1.35; }
+.app-shell .sphere-nav-window small,
+.app-shell .sphere-nav-window > i { font-size: 12px; line-height: 1.35; }
+.app-shell .sphere-workspace-label { gap: 10px; padding: 10px 13px; font-size: 12px; }
+.app-shell .sphere-workspace-label strong { font-size: 14px; }
+.app-shell .sphere-workspace-controls { gap: 10px; min-height: 48px; padding: 7px 11px; }
+.app-shell .sphere-workspace-orientation small,
+.app-shell .sphere-workspace-hint,
+.app-shell .sphere-workspace-hint small { font-size: 11px; line-height: 1.4; }
+.app-shell .sphere-workspace-orientation strong { font-size: 12px; }
+.app-shell .sphere-workspace-step,
+.app-shell .sphere-workspace-reset { min-height: 38px; gap: 7px; padding-inline: 10px; font-size: 12px; }
+.app-shell .sphere-page-loading,
+.app-shell .sphere-dom-fallback-message { font-size: 12px; line-height: 1.5; }
+.app-shell .sphere-dom-fallback-message strong { font-size: 14px; }
+.app-shell .sphere-dom-fallback-message button { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+
+/* Authentication and account-facing screens use the same readable controls. */
+.auth-card h2 { font-size: 28px; line-height: 1.2; }
+.auth-intro { font-size: 15px; line-height: 1.55; }
+.auth-form > label { font-size: 14px; }
+.auth-form .input-shell { min-height: 46px; height: auto; }
+.auth-form .input-shell input { font-size: 15px; }
+.auth-divider,
+.auth-signup,
+.auth-security,
+.auth-bottom,
+.inline-notice { font-size: 12px; line-height: 1.5; }
+.auth-security small { font-size: 11px; }
+.showcase-copy .eyebrow { font-size: 11px; }
+.showcase-copy > p { font-size: 15px; line-height: 1.65; }
+
+/* Dashboard's embedded API workflow and the standalone cinematic information page. */
+.app-shell .workflow-demo-header h2 { font-size: 22px; line-height: 1.3; }
+.app-shell .workflow-demo-header p { font-size: 15px; line-height: 1.55; }
+.app-shell .workflow-demo-tag,
+.app-shell .workflow-status,
+.app-shell .workflow-polling-note { font-size: 12px; line-height: 1.4; }
+.app-shell .workflow-demo-route small { font-size: 12px; }
+.app-shell .workflow-demo-route strong { font-size: 15px; line-height: 1.35; }
+.app-shell .workflow-panel-heading h3 { font-size: 19px; line-height: 1.3; }
+.app-shell .workflow-help,
+.app-shell .workflow-correction-note,
+.app-shell .workflow-findings,
+.app-shell .workflow-next-step,
+.app-shell .workflow-demo-disclaimer { font-size: 13px; line-height: 1.5; }
+.app-shell .workflow-demo-inputs label,
+.app-shell .workflow-note-input { font-size: 14px; line-height: 1.4; }
+.app-shell .workflow-demo-inputs input,
+.app-shell .workflow-demo-inputs select,
+.app-shell .workflow-note-input input { min-height: 44px; font-size: 14px; }
+.app-shell .workflow-current-status { font-size: 13px; }
+.app-shell .workflow-api-result > div:not(.workflow-result-heading):not(.workflow-findings):not(.workflow-next-step):not(.workflow-live-error) { font-size: 13px; }
+.app-shell .workflow-api-result > div strong,
+.app-shell .workflow-findings b,
+.app-shell .workflow-live-error strong { font-size: 14px; }
+.app-shell .workflow-request-reference code,
+.app-shell .workflow-findings small,
+.app-shell .workflow-event-list small,
+.app-shell .workflow-live-error small { font-size: 12px; line-height: 1.45; }
+.app-shell .workflow-event-list strong { font-size: 14px; }
+.app-shell .workflow-field-error { font-size: 13px; }
+.app-shell .workflow-scenario-note,
+.app-shell .workflow-access-note { font-size: 13px; line-height: 1.5; }
+
+.cinematic-page { font-size: 16px; }
+.cinematic-page p { font-size: 15px; line-height: 1.65; }
+.cinematic-page button,
+.cinematic-page input,
+.cinematic-page select { font-size: 14px; }
+.cinematic-page .cin-brand strong { font-size: 14px; }
+.cinematic-page .cin-brand small { font-size: 12px; }
+.cinematic-page .cin-nav-links > a:not(.cin-nav-launch),
+.cinematic-page .cin-nav-launch { min-height: 42px; font-size: 13px; }
+.cinematic-page .hero-eyebrow,
+.cinematic-page .cin-kicker,
+.cinematic-page .hero-meta,
+.cinematic-page .section-side-note,
+.cinematic-page .scroll-cue { font-size: 12px; line-height: 1.45; }
+.cinematic-page .hero-lede,
+.cinematic-page .cin-section-lede,
+.cinematic-page .finale-content > p { font-size: 16px; line-height: 1.7; }
+.cinematic-page .cin-button { min-height: 44px; font-size: 13px; }
+.cinematic-page .network-node-text strong,
+.cinematic-page .workflow-step h3,
+.cinematic-page .security-panel-row > div strong { font-size: 15px; }
+.cinematic-page .workflow-step p,
+.cinematic-page .security-panel-row > div p,
+.cinematic-page .interop-caveat p { font-size: 14px; line-height: 1.5; }
+.cinematic-page .transaction-overlay h3,
+.cinematic-page .live-demo-heading h3 { font-size: 20px; }
+.cinematic-page .transaction-overlay > p { font-size: 14px; line-height: 1.55; }
+.cinematic-page .demo-disclaimer,
+.cinematic-page .demo-honesty-note p { font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 1366px) {
+  .app-shell .main-content { padding: 26px 28px 34px; }
+  .app-shell .metric-grid { gap: 14px; }
+  .app-shell .flow-panel { padding: 20px; }
+}
+
+@media (max-width: 1020px) {
+  .app-shell .main-content { padding: 24px 22px 32px; }
+  .app-shell .page-heading { align-items: flex-start; }
+  .app-shell .flow-panel-heading { flex-direction: column; }
+  .app-shell .flow-current-status { align-self: stretch; justify-content: flex-start; }
+  .app-shell .exchange-information-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .app-shell .main-content { padding: 20px 16px 28px; }
+  .app-shell .topbar { min-height: 58px; }
+  .app-shell .page-heading { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 22px; }
+  .app-shell .page-heading h1 { font-size: clamp(1.75rem, 7vw, 2rem); }
+  .app-shell .heading-action,
+  .app-shell .heading-action .btn { width: 100%; }
+  .app-shell .metric-card { min-height: 140px; padding: 15px; }
+  .app-shell .table-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .app-shell .transaction-toolbar .search-box,
+  .app-shell .table-toolbar > select { max-width: none; width: 100%; }
+  .app-shell .pagination-row { align-items: flex-start; flex-wrap: wrap; }
+  .app-shell .pagination-row > div { width: 100%; }
+  .app-shell .pagination-row .btn { flex: 1; }
+  .app-shell .flow-panel { padding: 18px 16px; }
+  .app-shell .flow-history li { min-width: 190px; }
+  .app-shell .exchange-scene-frame { height: 350px; min-height: 320px; }
+  .app-shell .exchange-scene-tools { align-items: stretch; flex-direction: column; }
+  .app-shell .exchange-scene-tools > span { max-width: none; }
+  .app-shell .exchange-reset-button { align-self: flex-start; }
+  .app-shell .exchange-profile-grid,
+  .app-shell .exchange-telemetry-grid { grid-template-columns: 1fr 1fr; }
+  .app-shell .sphere-topbar { grid-template-columns: 1fr auto; gap: 10px; }
+  .app-shell .sphere-top-context { display: none; }
+  .app-shell .sphere-core-copy { width: 220px; }
+  .app-shell .sphere-core-copy strong { font-size: 15px; }
+  .app-shell .sphere-window { width: 220px; min-height: 174px; padding: 12px; }
+  .app-shell .sphere-window.is-selected { width: 254px; min-height: 194px; }
+  .app-shell .sphere-window-content { min-height: 96px; }
+  .app-shell .sphere-dashboard-window-bar { min-height: 42px; padding-inline: 12px; }
+  .app-shell .sphere-dashboard-window-content > .page-wrap { padding: 18px 16px 24px; }
+  .app-shell .sphere-nav-window { width: 210px; min-height: 76px; padding: 10px 11px; }
+  .app-shell .sphere-workspace-controls { gap: 5px; min-height: 42px; padding: 5px 7px; }
+  .app-shell .sphere-workspace-step,
+  .app-shell .sphere-workspace-reset { min-height: 36px; padding-inline: 8px; }
+  .auth-card h2 { font-size: 26px; }
+}
+
+@media (max-width: 420px) {
+  .app-shell .main-content { padding-inline: 13px; }
+  .app-shell .metric-grid { gap: 10px; }
+  .app-shell .metric-card { padding: 13px; }
+  .app-shell .metric-label { font-size: 12px; }
+  .app-shell .metric-note { font-size: 11px; }
+  .app-shell .exchange-scene-frame { height: 330px; min-height: 300px; }
+  .app-shell .exchange-profile-grid,
+  .app-shell .exchange-telemetry-grid { grid-template-columns: 1fr; }
+  .app-shell .exchange-timeline li { grid-template-columns: 30px minmax(0, 1fr); }
+  .app-shell .sphere-topbar { padding-inline: 14px; }
+  .app-shell .sphere-brand strong { font-size: 12px; }
+  .app-shell .sphere-brand small { font-size: 11px; }
+  .app-shell .sphere-dashboard-link { padding-inline: 8px; }
+  .app-shell .sphere-control { min-height: 38px; padding-inline: 9px; }
+  .app-shell .sphere-window { width: 202px; min-height: 164px; padding: 11px; }
+  .app-shell .sphere-window.is-selected { width: 230px; min-height: 184px; }
+  .app-shell .sphere-nav-window { width: 190px; min-height: 72px; gap: 8px; padding: 9px; }
+  .app-shell .sphere-workspace-controls { gap: 4px; }
+  .app-shell .sphere-workspace-step,
+  .app-shell .sphere-workspace-reset { min-height: 34px; padding-inline: 7px; }
+}

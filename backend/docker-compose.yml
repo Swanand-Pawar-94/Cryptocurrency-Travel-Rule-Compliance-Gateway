@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: travelrule
+      POSTGRES_USER: travelrule
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-travelrule}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travelrule -d travelrule"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://travelrule:${POSTGRES_PASSWORD:-travelrule}@db:5432/travelrule
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+      REVIEW_THRESHOLD_AMOUNT: ${REVIEW_THRESHOLD_AMOUNT:-10000}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      DEMO_SEED: ${DEMO_SEED:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres_data:
