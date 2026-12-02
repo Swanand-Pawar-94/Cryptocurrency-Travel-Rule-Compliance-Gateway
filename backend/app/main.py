@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from jose import JWTError
 from uuid import uuid4
 from datetime import datetime, timezone, timedelta, date, time
-import hashlib, json
+import hashlib, json, secrets
 from typing import Literal
 from .db import Base, engine, get_db, SessionLocal
 from . import models as m
@@ -19,6 +19,11 @@ from .security import hash_password, verify_password, create_access_token, decod
 from .config import settings
 from .services.compliance import evaluate_request, risk_score
 from .services.standardization import STANDARDIZATION_VERSION, standardize_exchange
+from .services.demo_provisioning import (
+    ProvisioningConfigurationError,
+    ProvisioningConflict,
+    provision_demo_accounts,
+)
 
 oauth = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -183,6 +188,28 @@ def login(body:LoginIn, db:Session=Depends(get_db)):
     log_event(db,"LOGIN_SUCCEEDED","user",user.id,user.id,user.vasp_id); db.commit()
     return {"access_token":create_access_token(str(user.id))}
 
+@app.post("/api/v1/internal/demo-provisioning", include_in_schema=False)
+def provision_demo_accounts_once(
+    x_demo_provisioning_token: str | None = Header(default=None, alias="X-Demo-Provisioning-Token", max_length=256),
+    db:Session=Depends(get_db),
+):
+    configured_token = settings.demo_provisioning_token
+    if settings.app_env != "production" or configured_token is None:
+        raise HTTPException(404,"Not found")
+    expected = configured_token.get_secret_value()
+    if (
+        not x_demo_provisioning_token
+        or not x_demo_provisioning_token.isascii()
+        or not secrets.compare_digest(x_demo_provisioning_token, expected)
+    ):
+        raise HTTPException(401,"Invalid provisioning token")
+    try:
+        return {"status":"completed", **provision_demo_accounts(db, settings)}
+    except ProvisioningConfigurationError:
+        raise HTTPException(503,"Demo provisioning account settings are incomplete or invalid")
+    except ProvisioningConflict as exc:
+        raise HTTPException(409,str(exc))
+
 @app.get("/api/v1/auth/me")
 def me(user=Depends(current_user)):
     return {"id":user.id,"email":user.email,"mobile_number":user.mobile_number,"role":user.role.name,"vasp_id":user.vasp_id,"vasp_identifier":user.vasp.identifier if user.vasp else None,"vasp_name":user.vasp.name if user.vasp else None}
@@ -312,7 +339,15 @@ def set_vasp_status(identifier:str,status:str,db:Session=Depends(get_db),user=De
 @app.post("/api/v1/compliance/requests",status_code=201)
 def create_request(body:ComplianceRequestIn, response:Response, idempotency_key:str|None=Header(default=None,alias="Idempotency-Key",max_length=128), db:Session=Depends(get_db), user=Depends(current_user)):
     sender=db.get(m.VASP,user.vasp_id) if user.vasp_id else None
-    if user.role.name=="ADMIN": sender=db.query(m.VASP).filter_by(identifier="EXCHANGE-ALPHA").first()
+    if user.role.name=="ADMIN":
+        # Production demo provisioning uses explicit demo identifiers. Keep the
+        # legacy identifier as a fallback for existing isolated local fixtures.
+        sender=None
+        for identifier in ("ALPHA-DEMO-001", "EXCHANGE-ALPHA"):
+            candidate=db.query(m.VASP).filter_by(identifier=identifier,status="ACTIVE").first()
+            if candidate:
+                sender=candidate
+                break
     if not sender: raise HTTPException(403,"User must be associated with a sending VASP")
     if sender.status!="ACTIVE": raise HTTPException(403,"Sending VASP is not active")
     ensure_scope(user,sender.id)

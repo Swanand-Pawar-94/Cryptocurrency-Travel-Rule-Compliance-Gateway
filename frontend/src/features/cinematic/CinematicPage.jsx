@@ -19,7 +19,7 @@ function SceneLoading() {
 
 function ApiNotice({ healthStatus }) {
   if (healthStatus !== 'OFFLINE') return null
-  return <div className="sphere-api-notice sphere-ui" role="status"><AlertTriangle size={14}/><span>Gateway API is unavailable. API panels use clearly marked demonstration data.</span><Link to="/login">Sign in <span>↗</span></Link></div>
+  return <div className="sphere-api-notice sphere-ui" role="status"><AlertTriangle size={14}/><span>Gateway API is unavailable. Live data panels will show unavailable states.</span><Link to="/login">Sign in <span>↗</span></Link></div>
 }
 
 export default function CinematicPage() {

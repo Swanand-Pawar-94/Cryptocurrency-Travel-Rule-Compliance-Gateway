@@ -2,44 +2,20 @@ import { Html } from '@react-three/drei'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { sphereWindowPosition, WINDOW_RADIUS } from '../sphereConfig'
+import { apiVaspRows, spherePanelSource } from '../spherePanelData.js'
 
-const demoData = {
-  analytics: { total_requests: 128, completed: 96, pending: 19, review_required: 8, rejected: 5, active_vasps: 2, total_vasps: 3 },
-  vasps: [
-    { identifier: 'EXCHANGE-ALPHA', name: 'Exchange Alpha', jurisdiction: 'US', status: 'ACTIVE' },
-    { identifier: 'EXCHANGE-BETA', name: 'Exchange Beta', jurisdiction: 'GB', status: 'ACTIVE' },
-    { identifier: 'EXCHANGE-GAMMA', name: 'Exchange Gamma', jurisdiction: 'SG', status: 'PENDING' },
-  ],
-  requests: [{ request_id: 'DEMO-TR-2026-0842', asset: 'BTC', amount: '0.042', status: 'ACKNOWLEDGED' }],
-  audit: [
-    { action: 'STATUS_UPDATED', resource_type: 'compliance_request', resource_id: 'DEMO-TR-2026-0842', at: null },
-    { action: 'VASP_REGISTERED', resource_type: 'vasp', resource_id: 'EXCHANGE-GAMMA', at: null },
-  ],
-}
-
-const count = (value) => Number.isFinite(Number(value)) ? new Intl.NumberFormat().format(Number(value)) : '—'
+const count = (value) => value !== null && value !== undefined && Number.isFinite(Number(value)) ? new Intl.NumberFormat().format(Number(value)) : 'N/A'
 const shortRef = (value = '') => value.length > 20 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value || '—'
-const dateLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : 'Illustrative'
+const dateLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : 'Time not returned'
 const statusLabel = (value = 'UNKNOWN') => value.replaceAll('_', ' ')
-
-function sourceFor(id, snapshot) {
-  if (id === 'ivms') return 'MODEL'
-  if (id === 'security') return snapshot.user ? 'SESSION' : 'LOCAL'
-  if (id === 'audit' && snapshot.user?.role !== 'ADMIN') return 'RESTRICTED'
-  if (snapshot.loading) return 'SYNC'
-  const key = id === 'network' || id === 'vasps' ? 'vasps'
-    : id === 'transactions' ? 'requests'
-      : id === 'analytics' ? 'analytics'
-        : id === 'audit' ? 'audit' : null
-  return key && snapshot[key] !== null ? 'API' : 'DEMO'
-}
 
 function PanelBody({ id, snapshot, source }) {
   if (source === 'SYNC') return <div className="sphere-window-empty"><span>SYNCING WORKSPACE DATA</span><p>Waiting for the gateway API response.</p></div>
-  const analytics = snapshot.analytics || demoData.analytics
-  const vasps = snapshot.vasps || demoData.vasps
-  const requests = snapshot.requests || demoData.requests
-  const audit = snapshot.audit || demoData.audit
+  if (source === 'UNAVAILABLE') return <div className="sphere-window-empty"><span>API DATA UNAVAILABLE</span><p>This panel has no response data. Retry after the gateway is reachable.</p></div>
+  const analytics = snapshot.analytics || {}
+  const vasps = apiVaspRows(snapshot) || []
+  const requests = Array.isArray(snapshot.requests) ? snapshot.requests : []
+  const audit = Array.isArray(snapshot.audit) ? snapshot.audit : []
   const active = vasps.filter((vasp) => vasp.status === 'ACTIVE')
   const inactive = vasps.length - active.length
   const latest = requests[0]
@@ -51,21 +27,14 @@ function PanelBody({ id, snapshot, source }) {
     case 'network':
       return <>
         <div className="sphere-window-stat"><strong>{count(active.length)}</strong><span>active participants</span></div>
-        <div className="sphere-window-peer-list">
-          {['EXCHANGE-ALPHA', 'EXCHANGE-BETA'].map((identifier) => {
-            const peer = vasps.find((item) => item.identifier === identifier)
-            return <div className="sphere-peer-row" key={identifier}><i className={peer?.status === 'ACTIVE' ? 'is-up' : ''}/><span>{peer?.name || identifier.replace('EXCHANGE-', 'Exchange ')}</span><b>{peer ? statusLabel(peer.status) : source === 'DEMO' ? 'DEMO' : 'NOT LISTED'}</b></div>
-          })}
-        </div>
+        {active.length ? <div className="sphere-window-peer-list">{active.slice(0, 3).map((peer) => <div className="sphere-peer-row" key={peer.identifier}><i className="is-up"/><span>{peer.name || peer.identifier}</span><b>{statusLabel(peer.status)}</b></div>)}</div> : <div className="sphere-window-empty"><span>NO ACTIVE PARTICIPANTS</span><p>The API directory returned no active VASPs.</p></div>}
         <div className="sphere-window-footnote">Health endpoint: {snapshot.healthStatus}</div>
       </>
     case 'vasps':
       return <>
         <div className="sphere-window-stat"><strong>{count(vasps.length)}</strong><span>directory entries</span></div>
         <div className="sphere-window-mini-metrics"><span><i className="cyan"/>{count(active.length)} active</span><span><i className="muted"/>{count(inactive)} other</span></div>
-        <div className="sphere-window-list">
-          {vasps.slice(0, 2).map((vasp) => <div key={vasp.identifier}><span>{vasp.name}</span><b>{statusLabel(vasp.status)}</b></div>)}
-        </div>
+        {vasps.length ? <div className="sphere-window-list">{vasps.slice(0, 2).map((vasp) => <div key={vasp.identifier}><span>{vasp.name || vasp.identifier}</span><b>{statusLabel(vasp.status)}</b></div>)}</div> : <div className="sphere-window-empty"><span>DIRECTORY EMPTY</span><p>No VASP records were returned by the API.</p></div>}
       </>
     case 'transactions':
       return latest ? <>
@@ -117,7 +86,7 @@ function PanelBody({ id, snapshot, source }) {
 
 export default function SphereWindow({ definition, snapshot, selected, dimmed, sphereRef, onSelect }) {
   const Icon = definition.icon
-  const source = sourceFor(definition.id, snapshot)
+  const source = spherePanelSource(definition.id, snapshot)
   const { position, orientation } = useMemo(() => {
     const normal = new THREE.Vector3(...sphereWindowPosition(definition, 1))
     return {

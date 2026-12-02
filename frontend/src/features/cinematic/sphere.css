@@ -100,7 +100,7 @@
 .sphere-window-headcopy strong { overflow: hidden; color: #d9edf4; font: 600 10px 'Space Grotesk', sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .sphere-source-tag { flex: none; padding: 4px 5px; border: 1px solid rgba(99, 140, 160, .22); border-radius: 3px; color: #78909d; font: 5px 'DM Mono', monospace; font-style: normal; letter-spacing: .08em; }
 .source-api { border-color: rgba(78, 210, 171, .3); color: #81ddb9; background: rgba(36, 119, 97, .14); }
-.source-demo { border-color: rgba(226, 183, 104, .27); color: #d9bb80; background: rgba(115, 78, 31, .14); }
+.source-unavailable { border-color: rgba(226, 183, 104, .27); color: #d9bb80; background: rgba(115, 78, 31, .14); }
 .source-model,.source-session { border-color: rgba(128, 161, 239, .27); color: #a7b9f0; background: rgba(72, 83, 143, .14); }
 .source-sync { border-color: rgba(115, 183, 224, .24); color: #8db9cb; }
 .source-restricted,.source-local { border-color: rgba(124, 144, 158, .22); color: #82939e; }

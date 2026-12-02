@@ -1,5 +1,18 @@
 export { positiveAmountError } from '../../utils/decimalAmount.js'
 
+const DEMO_SENDER_IDENTIFIERS = ['ALPHA-DEMO-001', 'EXCHANGE-ALPHA']
+
+export function getSendingVaspIdentifier(user, vasps = []) {
+  if (user?.role === 'VASP') return vasps.find((vasp) => vasp.identifier === user.vasp_identifier && vasp.status === 'ACTIVE')?.identifier || ''
+  if (user?.role !== 'ADMIN') return ''
+  return DEMO_SENDER_IDENTIFIERS.find((identifier) => vasps.some((vasp) => vasp.identifier === identifier && vasp.status === 'ACTIVE')) || ''
+}
+
+export function eligibleReceivingVasps(vasps, sendingIdentifier) {
+  if (!Array.isArray(vasps)) return []
+  return vasps.filter((vasp) => vasp?.status === 'ACTIVE' && vasp.identifier && vasp.identifier !== sendingIdentifier)
+}
+
 export const initialTransactionForm = {
   receiver: '', asset: 'BTC', network: 'BITCOIN', amount: '', wallet: '', reference: '',
   originatorKind: 'natural', originatorFirst: '', originatorLast: '', originatorId: '', originatorLegalName: '', originatorCustomerNumber: '', originatorNationalId: '', originatorNationalType: 'TXID', originatorIdCountry: '', originatorCountry: '', originatorBirthDate: '', originatorBirthPlace: '', originatorAccountNumber: '', originatorAddressLine: '', originatorAddressType: 'HOME', originatorAddressCountry: '',

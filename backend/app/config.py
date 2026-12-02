@@ -1,11 +1,14 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from cryptography.fernet import Fernet
 from decimal import Decimal
 from typing import Literal
 from urllib.parse import urlsplit
 
-NORTHSTAR_VERCEL_ORIGIN = "https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app"
+NORTHSTAR_VERCEL_ORIGINS = (
+    "https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app",
+    "https://cryptocurrency-travel-rule-compliance-gateway-k4r08j32q.vercel.app",
+)
 
 class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
@@ -23,6 +26,14 @@ class Settings(BaseSettings):
     demo_seed: bool = False
     bootstrap_admin_email: str = ""
     bootstrap_admin_password: str = ""
+    # Explicit, operator-triggered demo provisioning; never consumed at startup.
+    demo_provisioning_token: SecretStr | None = None
+    demo_admin_email: str = "admin.demo@example.com"
+    demo_admin_password: SecretStr | None = None
+    demo_alpha_email: str = "alpha.demo@example.com"
+    demo_alpha_password: SecretStr | None = None
+    demo_beta_email: str = "beta.demo@example.com"
+    demo_beta_password: SecretStr | None = None
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url", mode="before")
@@ -58,6 +69,17 @@ class Settings(BaseSettings):
             raise ValueError("REVIEW_THRESHOLD_AMOUNT must be a positive finite decimal")
         return value
 
+    @field_validator("demo_provisioning_token")
+    @classmethod
+    def strong_demo_provisioning_token(cls, value):
+        if value is not None:
+            token = value.get_secret_value()
+            if not token:
+                return None
+            if len(token) < 32 or len(token) > 256 or not token.isascii():
+                raise ValueError("DEMO_PROVISIONING_TOKEN must be 32–256 ASCII characters")
+        return value
+
     @model_validator(mode="after")
     def validate_production_settings(self):
         if self.app_env.strip().lower() == "production":
@@ -83,12 +105,12 @@ class Settings(BaseSettings):
                     or parsed.hostname.lower() in {"localhost", "127.0.0.1", "::1"}
                 ):
                     raise ValueError("CORS_ORIGINS must contain exact HTTPS production origins without wildcards or paths")
-            # Keep this deployment's exact public origin usable even when the
-            # Render environment still contains an older Vercel alias. This is
-            # an exact origin, not a wildcard for Vercel deployments.
-            if NORTHSTAR_VERCEL_ORIGIN not in origins:
-                origins.append(NORTHSTAR_VERCEL_ORIGIN)
-                self.cors_origins = ",".join(origins)
+            # Keep known Northstar production aliases usable without allowing
+            # arbitrary Vercel subdomains. These are exact origins, not a wildcard.
+            for known_origin in NORTHSTAR_VERCEL_ORIGINS:
+                if known_origin not in origins:
+                    origins.append(known_origin)
+            self.cors_origins = ",".join(origins)
         return self
 
 settings = Settings()

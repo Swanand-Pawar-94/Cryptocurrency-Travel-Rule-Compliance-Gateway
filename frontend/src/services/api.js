@@ -7,7 +7,20 @@ export function resolveApiBaseUrl(env = import.meta.env) {
     ? env.VITE_API_BASE_URL.trim()
     : ''
   const normalized = configured.replace(/\/+$/, '')
-  return normalized || (env?.PROD ? PRODUCTION_API_BASE_URL : '')
+  if (!env?.PROD) return normalized
+  if (!normalized) return PRODUCTION_API_BASE_URL
+
+  // A Vercel production bundle must not silently call localhost or an
+  // insecure/relative URL. Keep an explicit HTTPS API override for deployment.
+  try {
+    const parsed = new URL(normalized)
+    const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname.toLowerCase())
+    const isOriginOnly = parsed.pathname === '/' && !parsed.search && !parsed.hash && !parsed.username && !parsed.password
+    if (parsed.protocol === 'https:' && !isLocalHost && isOriginOnly) return normalized
+  } catch {
+    // Relative paths are appropriate for the local Vite proxy, never Vercel.
+  }
+  return PRODUCTION_API_BASE_URL
 }
 
 export const api = axios.create({

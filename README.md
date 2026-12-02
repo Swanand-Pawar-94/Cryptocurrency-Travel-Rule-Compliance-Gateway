@@ -23,12 +23,42 @@ The local adapter is in-process and is not remote VASP delivery. Findings are de
 - SQLite is the default local database. `DATABASE_URL` selects the SQLAlchemy and Alembic database URL; PostgreSQL remains supported for deployment.
 - Keep an existing `backend\.env` and its `JWT_SECRET` and `ENCRYPTION_KEY`. If there is no `.env`, copy `backend\.env.example` once and set unique local secrets. Do not put backend secrets in `VITE_*` variables.
 - `VITE_API_BASE_URL` is a public build-time override. Local development uses Vite's `/api` and `/health` proxy to `127.0.0.1:8000`; a production build defaults to `https://cryptocurrency-travel-rule-compliance.onrender.com` when the variable is unset or blank.
+- The Vercel project must use `frontend` as its Root Directory so the committed SPA routing config applies. Deep links load `index.html`; `/api/*` and `/health` are excluded. Production API URL overrides are accepted only for HTTPS, non-local URLs.
 
 The backend also supports `ACCESS_TOKEN_MINUTES`, `REVIEW_THRESHOLD_AMOUNT`, `SUPPORTED_ASSETS`, `SUPPORTED_NETWORKS`, `CORS_ORIGINS`, `DEMO_SEED`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`. The threshold and catalogs are deployment configuration; the UI does not provide runtime editing.
 
 ## Render backend deployment
 
 The backend Docker image and Render environment setup are documented in [backend/README.md](backend/README.md#render-docker-deployment). The production API requires Render PostgreSQL and an exact HTTPS Vercel origin in `CORS_ORIGINS`; the local SQLite demo remains separate.
+
+### One-time Render demo-account provisioning
+
+Production startup deliberately has `DEMO_SEED=false`; local SQLite demo users and credentials are not copied to Render. After deploying the provisioning code, use the Render dashboard to add `DEMO_PROVISIONING_TOKEN` (unique random value, 32–256 ASCII characters) and `DEMO_ADMIN_PASSWORD`, `DEMO_ALPHA_PASSWORD`, and `DEMO_BETA_PASSWORD` (three different, private values, each 12–128 characters). The email settings are optional and default to `admin.demo@example.com`, `alpha.demo@example.com`, and `beta.demo@example.com`. Provisioning creates `ALPHA-DEMO-001` (Exchange Alpha, US) and `BETA-DEMO-001` (Exchange Beta, GB); the authenticated active-VASP directory supplies the receiving dropdown. Store the chosen passwords and one-time token in a password manager; do not put them in source control, frontend `VITE_*` settings, issue reports, or chat. Keep `DEMO_SEED=false`.
+
+Save the Render environment changes and deploy/restart the free web service so these settings load. From a trusted Windows PowerShell session, invoke the one-time HTTPS endpoint without putting the token in command history:
+
+```powershell
+$secureToken = Read-Host "Render demo provisioning token" -AsSecureString
+$tokenPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
+try {
+    $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPtr)
+    Invoke-RestMethod -Method Post `
+      -Uri "https://cryptocurrency-travel-rule-compliance.onrender.com/api/v1/internal/demo-provisioning" `
+      -Headers @{ "X-Demo-Provisioning-Token" = $token }
+} finally {
+    if ($tokenPtr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPtr) }
+    $token = $null
+    $secureToken.Dispose()
+}
+```
+
+The response contains only created/existing status labels. It creates missing rows additively and never changes an existing account's password, role, active state, or membership, or renames an existing VASP. A `409` means an existing row needs review; stop and do not try to work around it by deleting data. If an account reports `existing_unchanged`, the configured password was not applied. The application currently has no password-reset endpoint, so use that account's already-known password or add a separately reviewed recovery workflow before provisioning; rerunning this operation will not rotate credentials. On success, remove the provisioning token and all three demo password variables from Render, save/redeploy, and keep the chosen login credentials in your password manager. The endpoint then returns `404`. Confirm the roles by logging in through the production UI, and confirm the receiver directory using the authenticated `GET /api/v1/vasps?status=ACTIVE`; the transaction selector uses that route. Do not claim this is complete until the real Render response and logins have been checked.
+
+This one-time operator endpoint is disabled when `APP_ENV` is not `production` or `DEMO_PROVISIONING_TOKEN` is absent, is omitted from Swagger, is intended to be called over HTTPS with a high-entropy header token, and records metadata-only audit counts. It does not reset or overwrite existing records. See [backend/API_DOCUMENTATION.md](backend/API_DOCUMENTATION.md#one-time-production-demo-account-provisioning).
+
+### Vercel SPA routing and production origin
+
+Set the Vercel project's Root Directory to `frontend`, Framework Preset to Vite, Build Command to `npm run build`, and Output Directory to `dist`. The [`frontend/vercel.json`](frontend/vercel.json) rewrite sends React deep links to the SPA entry while leaving `/api/*` and `/health` unmatched. Set the public build-time variable `VITE_API_BASE_URL` to `https://cryptocurrency-travel-rule-compliance.onrender.com`; the client also uses this backend by default. In Render, set `CORS_ORIGINS` to the exact current site origin `https://cryptocurrency-travel-rule-compliance-gateway-k4r08j32q.vercel.app` (additional exact HTTPS origins may be comma-separated). The backend also recognizes the earlier supplied exact Northstar alias; it does not allow arbitrary Vercel subdomains.
 
 ## Start locally (Windows CMD)
 

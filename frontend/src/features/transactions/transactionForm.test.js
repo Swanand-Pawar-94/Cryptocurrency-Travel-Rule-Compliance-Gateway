@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildIdentity, buildRequestPayload, initialTransactionForm, positiveAmountError } from './transactionForm.js'
+import { buildIdentity, buildRequestPayload, eligibleReceivingVasps, getSendingVaspIdentifier, initialTransactionForm, positiveAmountError } from './transactionForm.js'
 import { amount } from '../../utils/format.js'
 
 test('maps natural person and transaction form values to the API contract', () => {
@@ -81,4 +81,27 @@ test('displays large decimal amounts without converting them through binary floa
   assert.equal(rendered.split(' ').at(-1), 'BTC')
   assert.match(rendered, /\.123456789 BTC$/)
   assert.equal(rendered.slice(0, rendered.indexOf('.')).replace(/\D/g, ''), '12345678901234')
+})
+
+test('receiving VASP choices include only active peers and exclude the sending VASP', () => {
+  const directory = [
+    { identifier: 'ALPHA-DEMO-001', status: 'ACTIVE' },
+    { identifier: 'BETA-DEMO-001', status: 'ACTIVE' },
+    { identifier: 'GAMMA-DEMO-001', status: 'PENDING' },
+  ]
+  assert.equal(getSendingVaspIdentifier({ role: 'VASP', vasp_identifier: 'ALPHA-DEMO-001' }, directory), 'ALPHA-DEMO-001')
+  assert.deepEqual(eligibleReceivingVasps(directory, 'ALPHA-DEMO-001').map((vasp) => vasp.identifier), ['BETA-DEMO-001'])
+  assert.deepEqual(eligibleReceivingVasps(directory, ''), ['ALPHA-DEMO-001', 'BETA-DEMO-001'].map((identifier) => directory.find((vasp) => vasp.identifier === identifier)))
+  assert.equal(getSendingVaspIdentifier({ role: 'VASP', vasp_identifier: 'ALPHA-DEMO-001' }, [directory[2]]), '')
+})
+
+test('administrator sender selection follows an active provisioned Alpha or legacy local Alpha', () => {
+  assert.equal(getSendingVaspIdentifier({ role: 'ADMIN' }, [
+    { identifier: 'ALPHA-DEMO-001', status: 'ACTIVE' },
+    { identifier: 'EXCHANGE-ALPHA', status: 'ACTIVE' },
+  ]), 'ALPHA-DEMO-001')
+  assert.equal(getSendingVaspIdentifier({ role: 'ADMIN' }, [
+    { identifier: 'EXCHANGE-ALPHA', status: 'ACTIVE' },
+  ]), 'EXCHANGE-ALPHA')
+  assert.equal(getSendingVaspIdentifier({ role: 'ADMIN' }, []), '')
 })

@@ -4,6 +4,7 @@ import { Activity, ArrowRight, Check, CircleAlert, Clock3, Inbox, LockKeyhole, P
 import { useAuth } from '../../../context/AuthContext'
 import { apiError, endpoints } from '../../../services/api'
 import { positiveAmountError } from '../../../utils/decimalAmount.js'
+import { canInitiateAlphaDemo, selectAlphaDemoRoute } from '../demoRoute.js'
 import { getBackendWorkflowEvents, getWorkflowStatus, shouldPollWorkflowStatus } from '../backendWorkflow.js'
 import './backendWorkflow.css'
 
@@ -15,10 +16,6 @@ const identity = (family, given, customerId) => ({
     customerIdentification: customerId,
   },
 })
-
-function isAlphaSender(user) {
-  return user?.role === 'ADMIN' || (user?.role === 'VASP' && user.vasp_identifier === 'EXCHANGE-ALPHA')
-}
 
 function prettyStatus(status) {
   return status ? status.replaceAll('_', ' ') : 'Not available'
@@ -32,6 +29,8 @@ function displayTime(value) {
 
 export default function LiveTransactionDemo() {
   const { user } = useAuth()
+  const [vaspDirectory, setVaspDirectory] = useState(null)
+  const [directoryError, setDirectoryError] = useState('')
   const [scenario, setScenario] = useState('STANDARD')
   const [asset, setAsset] = useState('BTC')
   const [amount, setAmount] = useState('0.042')
@@ -47,12 +46,21 @@ export default function LiveTransactionDemo() {
 
   const amountError = positiveAmountError(amount)
   const networkError = !/^[A-Za-z0-9._-]{2,32}$/.test(network.trim())
-  const canSend = isAlphaSender(user)
+  const demoRoute = selectAlphaDemoRoute(user, vaspDirectory)
+  const canSend = canInitiateAlphaDemo(user, demoRoute)
   const currentStatus = getWorkflowStatus(requestDetail, createResponse)
   const events = useMemo(() => getBackendWorkflowEvents(requestDetail), [requestDetail])
   const returnedRiskIndicators = requestDetail?.risk?.indicators ?? createResponse?.risk_indicators
   const riskIndicators = Array.isArray(returnedRiskIndicators) ? returnedRiskIndicators : []
   const reviewSignalSelected = scenario === 'REVIEW' && network.trim().toUpperCase() === 'NORTHSTAR-DEMO-REVIEW'
+
+  useEffect(() => {
+    let current = true
+    endpoints.vasps({ status: 'ACTIVE' })
+      .then(({ data }) => { if (current) setVaspDirectory(Array.isArray(data) ? data : []) })
+      .catch((error) => { if (current) { setVaspDirectory([]); setDirectoryError(apiError(error)) } })
+    return () => { current = false }
+  }, [])
 
   const refreshRequest = useCallback(async () => {
     if (!requestId) return
@@ -84,7 +92,7 @@ export default function LiveTransactionDemo() {
     try {
       const reference = `NORTHSTAR-DEMO-${crypto.randomUUID()}`
       const payload = {
-        receiving_vasp_identifier: 'EXCHANGE-BETA',
+        receiving_vasp_identifier: demoRoute.receiver.identifier,
         asset,
         network: network.trim().toUpperCase(),
         amount: amount.trim(),
@@ -130,18 +138,18 @@ export default function LiveTransactionDemo() {
     <header className="workflow-demo-header">
       <div>
         <span className="section-kicker">DEMO WORKSPACE / BACKEND-DRIVEN EXCHANGE</span>
-        <h2 id="workflow-demo-title">Exchange Alpha <ArrowRight size={19}/> Exchange Beta</h2>
+      <h2 id="workflow-demo-title">{demoRoute?.sender.name || 'VASP unavailable'} <ArrowRight size={19}/> {demoRoute?.receiver.name || 'VASP unavailable'}</h2>
         <p>Submit a fictional request to the authenticated gateway and follow the persisted lifecycle.</p>
       </div>
       <span className="workflow-demo-tag"><ShieldCheck size={14}/> LOCAL DEMO ADAPTER</span>
     </header>
 
     <div className="workflow-demo-route" aria-label="Exchange Alpha sends information through the Northstar gateway to Exchange Beta">
-      <div className={initiated ? 'is-reached' : ''}><span className="workflow-node-mark">A</span><span><small>SENDING VASP</small><strong>Exchange Alpha</strong></span></div>
+      <div className={initiated ? 'is-reached' : ''}><span className="workflow-node-mark">A</span><span><small>SENDING VASP</small><strong>{demoRoute?.sender.name || 'Directory unavailable'}</strong></span></div>
       <span className={`workflow-route-line${transmitted ? ' is-reached' : ''}`} aria-hidden="true"/>
       <div className={transmitted ? 'is-reached' : ''}><span className="workflow-node-mark"><LockKeyhole size={15}/></span><span><small>INFORMATION RELAY</small><strong>Northstar Gateway</strong></span></div>
       <span className={`workflow-route-line${receiverResponded ? ' is-reached' : ''}`} aria-hidden="true"/>
-      <div className={receiverResponded ? 'is-reached' : ''}><span className="workflow-node-mark workflow-node-beta">B</span><span><small>RECEIVING VASP</small><strong>Exchange Beta</strong></span></div>
+      <div className={receiverResponded ? 'is-reached' : ''}><span className="workflow-node-mark workflow-node-beta">B</span><span><small>RECEIVING VASP</small><strong>{demoRoute?.receiver.name || 'Directory unavailable'}</strong></span></div>
     </div>
 
     <div className="workflow-demo-panel workflow-api-panel" aria-labelledby="api-demo-title">
@@ -152,12 +160,13 @@ export default function LiveTransactionDemo() {
 
       <p className="workflow-help">Only API responses and persisted request history advance the route. Maya Chen and Leo Rivera are fictional; identity details are sent to the backend, encrypted there, and not shown in this panel.</p>
 
+      {directoryError && <div className="workflow-live-error" role="status"><CircleAlert size={15}/><span><strong>VASP directory unavailable</strong><small>{directoryError}</small></span></div>}
       {canSend ? <div className="workflow-demo-inputs">
         <label>Backend scenario<select value={scenario} onChange={(event) => chooseScenario(event.target.value)} disabled={busy}><option value="STANDARD">Standard catalog input</option><option value="REVIEW">Unrecognized network review signal</option></select></label>
         <label>Fictional asset<select value={asset} onChange={(event) => setAsset(event.target.value)} disabled={busy}><option>BTC</option><option>ETH</option><option>USDC</option><option>USDT</option></select></label>
         <label>Fictional amount<input type="text" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} aria-invalid={Boolean(amountError)} disabled={busy}/></label>
         <label>Network sent to API<input type="text" value={network} onChange={(event) => setNetwork(event.target.value.toUpperCase())} maxLength={32} aria-invalid={networkError} disabled={busy}/></label>
-      </div> : <div className="workflow-access-note"><LockKeyhole size={15}/><span>{user?.vasp_identifier === 'EXCHANGE-BETA' ? 'Receiver decisions are made by Exchange Beta in its protected inbox.' : 'An active Exchange Alpha member or administrator can create a request. This account can open records it is authorized to access.'}</span></div>}
+      </div> : <div className="workflow-access-note"><LockKeyhole size={15}/><span>{user?.role === 'VASP' && ['BETA-DEMO-001', 'EXCHANGE-BETA'].includes(user.vasp_identifier) ? 'Receiver decisions are made by Exchange Beta in its protected inbox.' : directoryError ? 'The API directory could not be loaded, so this interactive route is unavailable.' : 'An active Exchange Alpha member or administrator can create a request when the API directory includes a distinct active receiver.'}</span></div>}
 
       {amountError && canSend && <p className="workflow-field-error" role="alert">{amountError}</p>}
       {networkError && canSend && <p className="workflow-field-error" role="alert">Enter a network identifier with 2–32 letters, digits, dots, underscores, or hyphens.</p>}

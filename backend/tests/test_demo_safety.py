@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from app.config import Settings
 from app.scripts.demo_safety import DEMO_DATABASE_RELATIVE_PATH, validate_demo_marker, validate_demo_target
@@ -48,3 +48,18 @@ def test_production_configuration_rejects_startup_demo_seeding():
             jwt_secret="test-only-jwt-signing-secret-at-least-32-bytes",
             encryption_key=Fernet.generate_key().decode(),
         )
+
+
+def test_demo_provisioning_token_must_be_long_ascii_and_blank_disables_it():
+    required = {
+        "jwt_secret": "test-only-jwt-signing-secret-at-least-32-bytes",
+        "encryption_key": Fernet.generate_key().decode(),
+    }
+    assert Settings(**required, demo_provisioning_token=SecretStr("")).demo_provisioning_token is None
+    assert Settings(**required, demo_provisioning_token=SecretStr("t" * 32)).demo_provisioning_token is not None
+    with pytest.raises(ValidationError, match="DEMO_PROVISIONING_TOKEN"):
+        Settings(**required, demo_provisioning_token=SecretStr("short"))
+    with pytest.raises(ValidationError, match="DEMO_PROVISIONING_TOKEN"):
+        Settings(**required, demo_provisioning_token=SecretStr("t" * 257))
+    with pytest.raises(ValidationError, match="DEMO_PROVISIONING_TOKEN"):
+        Settings(**required, demo_provisioning_token=SecretStr("é" * 32))

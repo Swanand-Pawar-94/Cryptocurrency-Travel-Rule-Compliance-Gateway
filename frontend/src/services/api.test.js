@@ -15,7 +15,13 @@ function memoryStorage(initial = {}) {
 test('API base URL uses the Render service in production and preserves local proxying in development', () => {
   assert.equal(resolveApiBaseUrl({ PROD: true }), PRODUCTION_API_BASE_URL)
   assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: 'https://api.example.test/' }), 'https://api.example.test')
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: 'http://localhost:8000' }), PRODUCTION_API_BASE_URL)
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: '/api' }), PRODUCTION_API_BASE_URL)
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: 'http://api.example.test' }), PRODUCTION_API_BASE_URL)
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: 'https://user:pass@api.example.test' }), PRODUCTION_API_BASE_URL)
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: 'https://api.example.test/custom' }), PRODUCTION_API_BASE_URL)
   assert.equal(resolveApiBaseUrl({ PROD: false }), '')
+  assert.equal(resolveApiBaseUrl({ PROD: false, VITE_API_BASE_URL: '/api' }), '/api')
 })
 
 test('login sends the backend LoginIn JSON contract without adding an unauthenticated bearer token', async () => {

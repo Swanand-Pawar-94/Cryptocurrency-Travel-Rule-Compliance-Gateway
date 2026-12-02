@@ -11,8 +11,11 @@ _TEST_DATABASE_PATH=Path(_TEST_DATABASE_DIR.name)/"test-suite.db"
 os.environ["DATABASE_URL"]=f"sqlite:///{_TEST_DATABASE_PATH.as_posix()}"
 os.environ["APP_ENV"]="test"
 os.environ["DEMO_SEED"]="true"
+os.environ["BOOTSTRAP_ADMIN_EMAIL"]=""
+os.environ["BOOTSTRAP_ADMIN_PASSWORD"]=""
 VERCEL_PRODUCTION_ORIGIN="https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app"
-os.environ["CORS_ORIGINS"]=f"{VERCEL_PRODUCTION_ORIGIN},http://localhost:5173,http://127.0.0.1:5173"
+VERCEL_CURRENT_ORIGIN="https://cryptocurrency-travel-rule-compliance-gateway-k4r08j32q.vercel.app"
+os.environ["CORS_ORIGINS"]=f"{VERCEL_PRODUCTION_ORIGIN},{VERCEL_CURRENT_ORIGIN},http://localhost:5173,http://127.0.0.1:5173"
 os.environ["JWT_SECRET"]="test-only-jwt-signing-secret-at-least-32-bytes"
 from cryptography.fernet import Fernet
 os.environ["ENCRYPTION_KEY"]=Fernet.generate_key().decode()
@@ -59,6 +62,31 @@ def create_admin(client,email="admin@example.com",password="admin-password-long"
     assert response.status_code==200,response.text
     return {"Authorization":f"Bearer {response.json()['access_token']}"}
 
+DEMO_PROVISION_TEST_TOKEN="test-only-demo-provisioning-token-that-is-long-enough"
+DEMO_PROVISION_TEST_PASSWORDS={
+    "admin":"admin-demo-test-password-long",
+    "alpha":"alpha-demo-test-password-long",
+    "beta":"beta-demo-test-password-long",
+}
+
+def configure_demo_provisioning(monkeypatch,passwords=None,token=DEMO_PROVISION_TEST_TOKEN):
+    from pydantic import SecretStr
+    from app.config import settings
+    values=passwords or DEMO_PROVISION_TEST_PASSWORDS
+    monkeypatch.setattr(settings,"app_env","production")
+    monkeypatch.setattr(settings,"demo_seed",False)
+    monkeypatch.setattr(settings,"demo_provisioning_token",SecretStr(token) if token else None)
+    monkeypatch.setattr(settings,"demo_admin_email","admin.demo@example.com")
+    monkeypatch.setattr(settings,"demo_admin_password",SecretStr(values["admin"]) if values.get("admin") else None)
+    monkeypatch.setattr(settings,"demo_alpha_email","alpha.demo@example.com")
+    monkeypatch.setattr(settings,"demo_alpha_password",SecretStr(values["alpha"]) if values.get("alpha") else None)
+    monkeypatch.setattr(settings,"demo_beta_email","beta.demo@example.com")
+    monkeypatch.setattr(settings,"demo_beta_password",SecretStr(values["beta"]) if values.get("beta") else None)
+
+def call_demo_provisioning(client,token=DEMO_PROVISION_TEST_TOKEN):
+    headers={"X-Demo-Provisioning-Token":token} if token else {}
+    return client.post("/api/v1/internal/demo-provisioning",headers=headers)
+
 def request_body(recipient="EXCHANGE-BETA",amount=1):
     return {"receiving_vasp_identifier":recipient,"asset":"BTC","network":"BITCOIN","amount":amount,"wallet_address":"bc1qexamplewalletaddress000000000000","transaction_reference":"tx-ref-001","originator":NATURAL,"beneficiary":LEGAL}
 
@@ -66,6 +94,7 @@ def test_health_openapi_and_auth_failures(client):
     assert client.get("/health").json()["database"]=="connected"
     openapi=client.get("/openapi.json")
     assert openapi.status_code==200
+    assert "/api/v1/internal/demo-provisioning" not in openapi.json()["paths"]
     assert "/api/v1/compliance/inbox" in openapi.json()["paths"]
     assert "/api/v1/analytics" in openapi.json()["paths"]
     assert client.get("/api/v1/auth/me").status_code==401
@@ -76,6 +105,193 @@ def test_health_openapi_and_auth_failures(client):
     cross_origin=client.get("/health",headers={"Origin":"http://localhost:5173"})
     assert preflight.status_code==200
     assert "x-total-count" in cross_origin.headers.get("access-control-expose-headers","").lower()
+
+def test_provisioned_admin_alpha_beta_logins_roles_memberships_and_receiver_list(client,monkeypatch):
+    configure_demo_provisioning(monkeypatch)
+    with SessionLocal() as db:
+        db.query(m.VASP).delete(synchronize_session=False)
+        db.commit()
+
+    provisioned=call_demo_provisioning(client)
+    assert provisioned.status_code==200,provisioned.text
+    assert provisioned.json()=={
+        "status":"completed",
+        "accounts":{"admin":"created","alpha":"created","beta":"created"},
+        "vasps":{"ALPHA-DEMO-001":"created","BETA-DEMO-001":"created"},
+    }
+    assert "password" not in provisioned.text.lower() and "password_hash" not in provisioned.text.lower()
+
+    tokens={}
+    for key,email in (
+        ("admin","admin.demo@example.com"),
+        ("alpha","alpha.demo@example.com"),
+        ("beta","beta.demo@example.com"),
+    ):
+        login=client.post("/api/v1/auth/login",json={"email":email,"password":DEMO_PROVISION_TEST_PASSWORDS[key]})
+        assert login.status_code==200,login.text
+        tokens[key]={"Authorization":f"Bearer {login.json()['access_token']}"}
+        profile=client.get("/api/v1/auth/me",headers=tokens[key])
+        assert profile.status_code==200
+        assert profile.json()["role"]==("ADMIN" if key=="admin" else "VASP")
+
+    alpha=client.get("/api/v1/auth/me",headers=tokens["alpha"]).json()
+    beta=client.get("/api/v1/auth/me",headers=tokens["beta"]).json()
+    assert alpha["vasp_identifier"]=="ALPHA-DEMO-001"
+    assert beta["vasp_identifier"]=="BETA-DEMO-001"
+    assert client.get("/api/v1/users",headers=tokens["admin"]).status_code==200
+    assert client.get("/api/v1/users",headers=tokens["alpha"]).status_code==403
+
+    directory=client.get("/api/v1/vasps",params={"status":"ACTIVE"},headers=tokens["alpha"])
+    assert directory.status_code==200
+    assert {vasp["identifier"] for vasp in directory.json()}=={"ALPHA-DEMO-001","BETA-DEMO-001"}
+    assert {vasp["status"] for vasp in directory.json()}=={"ACTIVE"}
+    assert {vasp["jurisdiction"] for vasp in directory.json()}=={"US","GB"}
+
+
+def test_provisioned_alpha_beta_accounts_complete_real_exchange_workflow(client,monkeypatch):
+    configure_demo_provisioning(monkeypatch)
+    provision=call_demo_provisioning(client)
+    assert provision.status_code==200,provision.text
+    tokens={}
+    for key,email in (("admin","admin.demo@example.com"),("alpha","alpha.demo@example.com"),("beta","beta.demo@example.com")):
+        login=client.post("/api/v1/auth/login",json={"email":email,"password":DEMO_PROVISION_TEST_PASSWORDS[key]})
+        assert login.status_code==200,login.text
+        tokens[key]={"Authorization":f"Bearer {login.json()['access_token']}"}
+
+    alpha_profile=client.get("/api/v1/auth/me",headers=tokens["alpha"]).json()
+    beta_profile=client.get("/api/v1/auth/me",headers=tokens["beta"]).json()
+    assert (alpha_profile["vasp_identifier"],beta_profile["vasp_identifier"])==("ALPHA-DEMO-001","BETA-DEMO-001")
+    directory=client.get("/api/v1/vasps",params={"status":"ACTIVE"},headers=tokens["alpha"])
+    assert directory.status_code==200
+    assert {"ALPHA-DEMO-001","BETA-DEMO-001"}.issubset({row["identifier"] for row in directory.json()})
+
+    request=client.post("/api/v1/compliance/requests",json=request_body("BETA-DEMO-001"),headers=tokens["alpha"])
+    assert request.status_code==201,request.text
+    request_id=request.json()["request_id"]
+    inbox=client.get("/api/v1/compliance/inbox",headers=tokens["beta"])
+    assert inbox.status_code==200 and [row["request_id"] for row in inbox.json()]==[request_id]
+    assert client.get(f"/api/v1/compliance/requests/{request_id}/payload",headers=tokens["alpha"]).status_code==403
+    assert client.post(f"/api/v1/compliance/requests/{request_id}/decision",json={"status":"ACKNOWLEDGED"},headers=tokens["alpha"]).status_code==403
+    payload=client.get(f"/api/v1/compliance/requests/{request_id}/payload",headers=tokens["beta"])
+    assert payload.status_code==200
+    acknowledged=client.post(f"/api/v1/compliance/requests/{request_id}/decision",json={"status":"ACKNOWLEDGED"},headers=tokens["beta"])
+    assert acknowledged.status_code==200 and acknowledged.json()["status"]=="ACKNOWLEDGED"
+    alpha_detail=client.get(f"/api/v1/compliance/requests/{request_id}",headers=tokens["alpha"])
+    assert alpha_detail.status_code==200 and alpha_detail.json()["status"]=="ACKNOWLEDGED"
+    audit=client.get("/api/v1/audit",params={"search":request_id},headers=tokens["admin"])
+    assert audit.status_code==200
+    assert any(event.get("resource_id")==request_id for event in audit.json())
+
+def test_demo_provisioning_is_idempotent_and_never_resets_existing_passwords(client,monkeypatch):
+    configure_demo_provisioning(monkeypatch)
+    first=call_demo_provisioning(client)
+    assert first.status_code==200,first.text
+
+    changed={key:value+"-changed" for key,value in DEMO_PROVISION_TEST_PASSWORDS.items()}
+    configure_demo_provisioning(monkeypatch,passwords=changed)
+    second=call_demo_provisioning(client)
+    assert second.status_code==200,second.text
+    assert second.json()["accounts"]=={
+        "admin":"existing_unchanged",
+        "alpha":"existing_unchanged",
+        "beta":"existing_unchanged",
+    }
+    assert second.json()["vasps"]=={
+        "ALPHA-DEMO-001":"existing_active",
+        "BETA-DEMO-001":"existing_active",
+    }
+    for key,email in (
+        ("admin","admin.demo@example.com"),
+        ("alpha","alpha.demo@example.com"),
+        ("beta","beta.demo@example.com"),
+    ):
+        assert client.post("/api/v1/auth/login",json={"email":email,"password":DEMO_PROVISION_TEST_PASSWORDS[key]}).status_code==200
+        assert client.post("/api/v1/auth/login",json={"email":email,"password":changed[key]}).status_code==401
+
+def test_demo_logins_reject_wrong_password_and_inactive_accounts(client,monkeypatch):
+    configure_demo_provisioning(monkeypatch)
+    assert call_demo_provisioning(client).status_code==200
+    email="alpha.demo@example.com"
+    assert client.post("/api/v1/auth/login",json={"email":email,"password":"incorrect-demo-password"}).status_code==401
+    with SessionLocal() as db:
+        account=db.query(m.User).filter_by(email=email).one()
+        account.is_active=False
+        db.commit()
+    assert client.post("/api/v1/auth/login",json={"email":email,"password":DEMO_PROVISION_TEST_PASSWORDS["alpha"]}).status_code==401
+
+def test_demo_provisioning_requires_operator_token_and_configuration(client,monkeypatch):
+    configure_demo_provisioning(monkeypatch)
+    assert call_demo_provisioning(client,"wrong-token").status_code==401
+    with SessionLocal() as db:
+        assert db.query(m.User).filter(m.User.email.like("%.demo@example.com")).count()==0
+    configure_demo_provisioning(monkeypatch,passwords={"admin":"admin-demo-test-password-long","alpha":"alpha-demo-test-password-long"})
+    assert call_demo_provisioning(client).status_code==503
+    with SessionLocal() as db:
+        assert db.query(m.User).filter(m.User.email.like("%.demo@example.com")).count()==0
+    configure_demo_provisioning(monkeypatch,token=None)
+    assert call_demo_provisioning(client).status_code==404
+
+def test_demo_provisioning_conflict_preserves_existing_account_and_rolls_back(client,monkeypatch):
+    from app.security import hash_password, verify_password
+    configure_demo_provisioning(monkeypatch)
+    original_password="preexisting-account-password"
+    with SessionLocal() as db:
+        role=db.query(m.Role).filter_by(name="ADMIN").one()
+        db.add(m.User(email="alpha.demo@example.com",password_hash=hash_password(original_password),role=role))
+        db.commit()
+
+    response=call_demo_provisioning(client)
+    assert response.status_code==409
+    with SessionLocal() as db:
+        existing=db.query(m.User).filter_by(email="alpha.demo@example.com").one()
+        assert existing.role.name=="ADMIN"
+        assert verify_password(original_password,existing.password_hash)
+        assert db.query(m.User).filter_by(email="admin.demo@example.com").count()==0
+        assert db.query(m.User).filter_by(email="beta.demo@example.com").count()==0
+
+
+def test_demo_provisioning_refuses_to_rewrite_conflicting_vasp_directory_record(client,monkeypatch):
+    configure_demo_provisioning(monkeypatch)
+    with SessionLocal() as db:
+        db.add(m.VASP(identifier="BETA-DEMO-001",name="Exchange Beta",jurisdiction="US",status="ACTIVE"))
+        db.commit()
+
+    response=call_demo_provisioning(client)
+    assert response.status_code==409
+    with SessionLocal() as db:
+        existing=db.query(m.VASP).filter_by(identifier="BETA-DEMO-001").one()
+        assert (existing.name,existing.jurisdiction,existing.status)==("Exchange Beta","US","ACTIVE")
+        assert db.query(m.VASP).filter_by(identifier="ALPHA-DEMO-001").count()==0
+        assert db.query(m.User).filter(m.User.email.like("%.demo@example.com")).count()==0
+
+@pytest.mark.parametrize("conflict",["inactive","membership"])
+def test_demo_provisioning_does_not_reactivate_or_reassign_existing_vasp_user(client,monkeypatch,conflict):
+    from app.security import hash_password, verify_password
+    configure_demo_provisioning(monkeypatch)
+    original_password="preexisting-alpha-password"
+    with SessionLocal() as db:
+        role=db.query(m.Role).filter_by(name="VASP").one()
+        alpha=db.query(m.VASP).filter_by(identifier="EXCHANGE-ALPHA").one()
+        beta=db.query(m.VASP).filter_by(identifier="EXCHANGE-BETA").one()
+        user=m.User(
+            email="alpha.demo@example.com",
+            password_hash=hash_password(original_password),
+            role=role,
+            vasp_id=beta.id if conflict=="membership" else alpha.id,
+            is_active=conflict!="inactive",
+        )
+        db.add(user)
+        db.commit()
+        original_vasp_id=user.vasp_id
+
+    assert call_demo_provisioning(client).status_code==409
+    with SessionLocal() as db:
+        existing=db.query(m.User).filter_by(email="alpha.demo@example.com").one()
+        assert existing.is_active==(conflict!="inactive")
+        assert existing.vasp_id==original_vasp_id
+        assert verify_password(original_password,existing.password_hash)
+        assert db.query(m.User).filter_by(email="admin.demo@example.com").count()==0
+        assert db.query(m.User).filter_by(email="beta.demo@example.com").count()==0
 
 def test_vercel_origin_login_json_preflight_is_allowed(client):
     preflight=client.options("/api/v1/auth/login",headers={
@@ -88,6 +304,17 @@ def test_vercel_origin_login_json_preflight_is_allowed(client):
     assert preflight.headers["access-control-allow-credentials"]=="true"
     assert "POST" in preflight.headers["access-control-allow-methods"]
     assert "content-type" in preflight.headers["access-control-allow-headers"].lower()
+
+
+def test_current_vercel_origin_login_preflight_is_allowed(client):
+    preflight=client.options("/api/v1/auth/login",headers={
+        "Origin":VERCEL_CURRENT_ORIGIN,
+        "Access-Control-Request-Method":"POST",
+        "Access-Control-Request-Headers":"content-type",
+    })
+    assert preflight.status_code==200
+    assert preflight.headers["access-control-allow-origin"]==VERCEL_CURRENT_ORIGIN
+    assert preflight.headers["access-control-allow-credentials"]=="true"
 
 def test_registration_requires_and_persists_normalized_mobile_number(client):
     base={"email":"phone-user@example.com","password":"a-very-secure-demo-password"}
@@ -167,7 +394,7 @@ def test_production_settings_normalize_render_postgres_and_require_explicit_http
     }
     settings=Settings(database_url="postgres://demo:pw@db.example/northstar?sslmode=require",**common)
     assert settings.database_url=="postgresql+psycopg://demo:pw@db.example/northstar?sslmode=require"
-    assert settings.cors_origins==f"https://northstar-demo.vercel.app,https://northstar.example,{VERCEL_PRODUCTION_ORIGIN}"
+    assert settings.cors_origins==f"https://northstar-demo.vercel.app,https://northstar.example,{VERCEL_PRODUCTION_ORIGIN},{VERCEL_CURRENT_ORIGIN}"
     assert Settings(database_url="postgresql://demo:pw@db.example/northstar",**common).database_url.startswith("postgresql+psycopg://")
 
     with pytest.raises(ValidationError,match="requires a PostgreSQL"):
