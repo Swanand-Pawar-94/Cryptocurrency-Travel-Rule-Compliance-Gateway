@@ -5,7 +5,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models as m
-from ..security import hash_password
+from ..security import hash_password, verify_password
+from ..diagnostics import emit_diagnostic
 
 
 _PROVISIONING_LOCK_NAMESPACE = 0x4E535452  # ASCII "NSTR"
@@ -107,6 +108,9 @@ def provision_demo_accounts(db: Session, settings) -> dict:
                     vasp_results[identifier] = "created"
 
             account_results = {}
+            configured_password_matches = {}
+            account_roles = {}
+            account_memberships = {}
             created_count = 0
             for key, role_name, vasp_identifier in account_specs:
                 credential = credentials[key]
@@ -132,6 +136,12 @@ def provision_demo_accounts(db: Session, settings) -> dict:
                             "An existing administrator account has VASP membership; existing accounts were left unchanged."
                         )
                     account_results[key] = "existing_unchanged"
+                    account_roles[key] = role_name
+                    account_memberships[key] = "none" if vasp_identifier is None else vasp_identifier
+                    try:
+                        configured_password_matches[key] = verify_password(credential.password, account.password_hash)
+                    except Exception:
+                        configured_password_matches[key] = False
                     continue
 
                 account = m.User(
@@ -143,6 +153,9 @@ def provision_demo_accounts(db: Session, settings) -> dict:
                 )
                 db.add(account)
                 account_results[key] = "created"
+                configured_password_matches[key] = True
+                account_roles[key] = role_name
+                account_memberships[key] = "none" if vasp_identifier is None else vasp_identifier
                 created_count += 1
 
             db.add(m.AuditLog(
@@ -154,7 +167,25 @@ def provision_demo_accounts(db: Session, settings) -> dict:
                 },
             ))
 
-        return {"accounts": account_results, "vasps": vasp_results}
+        # Emit outcomes only after commit. Logs intentionally omit emails,
+        # passwords, hashes, tokens, and exception contents.
+        for key, outcome in account_results.items():
+            emit_diagnostic(
+                "demo_account_provisioning",
+                account_slot=key,
+                outcome="created" if outcome == "created" else "skipped_existing",
+                role=account_roles[key],
+                membership=account_memberships[key],
+                configured_password_matches=configured_password_matches[key],
+            )
+        for identifier, outcome in vasp_results.items():
+            emit_diagnostic("demo_vasp_provisioning",vasp_identifier=identifier,outcome=outcome)
+
+        return {
+            "accounts": account_results,
+            "vasps": vasp_results,
+            "configured_credential_matches": configured_password_matches,
+        }
     except IntegrityError as exc:
         raise ProvisioningConflict(
             "A concurrent provisioning conflict occurred; rerun after reviewing the existing records."

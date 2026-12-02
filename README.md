@@ -52,7 +52,20 @@ try {
 }
 ```
 
-The response contains only created/existing status labels. It creates missing rows additively and never changes an existing account's password, role, active state, or membership, or renames an existing VASP. A `409` means an existing row needs review; stop and do not try to work around it by deleting data. If an account reports `existing_unchanged`, the configured password was not applied. The application currently has no password-reset endpoint, so use that account's already-known password or add a separately reviewed recovery workflow before provisioning; rerunning this operation will not rotate credentials. On success, remove the provisioning token and all three demo password variables from Render, save/redeploy, and keep the chosen login credentials in your password manager. The endpoint then returns `404`. Confirm the roles by logging in through the production UI, and confirm the receiver directory using the authenticated `GET /api/v1/vasps?status=ACTIVE`; the transaction selector uses that route. Do not claim this is complete until the real Render response and logins have been checked.
+The response contains created/existing status labels plus per-account `configured_credential_matches` booleans. It creates missing rows additively and never changes an existing account's password, role, active state, or membership, or renames an existing VASP. A `409` means an existing row needs review; stop and do not try to work around it by deleting data. If an account reports `existing_unchanged` with `configured_credential_matches: false`, the current Render password setting does not authenticate against that existing account and provisioning did not change it. The application currently has no password-reset endpoint, so use that account's already-known password or arrange a separately reviewed recovery workflow; rerunning this operation will not rotate credentials. On success, remove the provisioning token and all three demo password variables from Render, save/redeploy, and keep the chosen login credentials in your password manager. The endpoint then returns `404`. Confirm the roles by logging in through the production UI, and confirm the receiver directory using the authenticated `GET /api/v1/vasps?status=ACTIVE`; the transaction selector uses that route. Do not claim this is complete until the real Render response and logins have been checked.
+
+An example response when all three accounts and both VASPs are newly created is:
+
+```json
+{
+  "status": "completed",
+  "accounts": {"admin": "created", "alpha": "created", "beta": "created"},
+  "vasps": {"ALPHA-DEMO-001": "created", "BETA-DEMO-001": "created"},
+  "configured_credential_matches": {"admin": true, "alpha": true, "beta": true}
+}
+```
+
+`configured_credential_matches` is `true` for new accounts because the configured password was just hashed for that account. Existing accounts report whether the configured password verifies against their current hash; the password itself and the hash are never returned. Environment variables alone do not create accounts: this explicit `POST` must be executed.
 
 This one-time operator endpoint is disabled when `APP_ENV` is not `production` or `DEMO_PROVISIONING_TOKEN` is absent, is omitted from Swagger, is intended to be called over HTTPS with a high-entropy header token, and records metadata-only audit counts. It does not reset or overwrite existing records. See [backend/API_DOCUMENTATION.md](backend/API_DOCUMENTATION.md#one-time-production-demo-account-provisioning).
 

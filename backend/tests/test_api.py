@@ -118,6 +118,7 @@ def test_provisioned_admin_alpha_beta_logins_roles_memberships_and_receiver_list
         "status":"completed",
         "accounts":{"admin":"created","alpha":"created","beta":"created"},
         "vasps":{"ALPHA-DEMO-001":"created","BETA-DEMO-001":"created"},
+        "configured_credential_matches":{"admin":True,"alpha":True,"beta":True},
     }
     assert "password" not in provisioned.text.lower() and "password_hash" not in provisioned.text.lower()
 
@@ -200,6 +201,7 @@ def test_demo_provisioning_is_idempotent_and_never_resets_existing_passwords(cli
         "ALPHA-DEMO-001":"existing_active",
         "BETA-DEMO-001":"existing_active",
     }
+    assert second.json()["configured_credential_matches"]=={"admin":False,"alpha":False,"beta":False}
     for key,email in (
         ("admin","admin.demo@example.com"),
         ("alpha","alpha.demo@example.com"),
@@ -207,6 +209,56 @@ def test_demo_provisioning_is_idempotent_and_never_resets_existing_passwords(cli
     ):
         assert client.post("/api/v1/auth/login",json={"email":email,"password":DEMO_PROVISION_TEST_PASSWORDS[key]}).status_code==200
         assert client.post("/api/v1/auth/login",json={"email":email,"password":changed[key]}).status_code==401
+
+
+def test_login_finds_legacy_mixed_case_email_without_changing_generic_errors(client):
+    from app.security import hash_password
+    password="legacy-case-sensitive-password"
+    with SessionLocal() as db:
+        role=db.query(m.Role).filter_by(name="VASP").one()
+        db.add(m.User(email="Alpha.Demo@Example.com",password_hash=hash_password(password),role=role))
+        db.commit()
+
+    response=client.post("/api/v1/auth/login",json={"email":"alpha.demo@example.com","password":password})
+    assert response.status_code==200
+    assert "access_token" in response.json()
+    rejected=client.post("/api/v1/auth/login",json={"email":"ALPHA.DEMO@example.com","password":"incorrect-password"})
+    assert rejected.status_code==401
+    assert rejected.json()["detail"]=="Invalid email or password"
+
+
+def test_login_rejects_ambiguous_case_variant_accounts(client):
+    from app.security import hash_password
+    with SessionLocal() as db:
+        role=db.query(m.Role).filter_by(name="VASP").one()
+        db.add_all([
+            m.User(email="alpha.demo@example.com",password_hash=hash_password("first-long-password"),role=role),
+            m.User(email="Alpha.Demo@example.com",password_hash=hash_password("second-long-password"),role=role),
+        ])
+        db.commit()
+
+    response=client.post("/api/v1/auth/login",json={"email":"alpha.demo@example.com","password":"first-long-password"})
+    assert response.status_code==401
+    assert response.json()["detail"]=="Invalid email or password"
+
+
+def test_auth_and_provisioning_diagnostics_never_log_credentials_or_identity(client,monkeypatch,caplog):
+    import logging
+    caplog.set_level(logging.INFO,logger="northstar.operational")
+    configure_demo_provisioning(monkeypatch)
+    assert call_demo_provisioning(client).status_code==200
+    email="alpha.demo@example.com"
+    password=DEMO_PROVISION_TEST_PASSWORDS["alpha"]
+    assert client.post("/api/v1/auth/login",json={"email":email,"password":password}).status_code==200
+    assert client.post("/api/v1/auth/login",json={"email":email,"password":"invalid-alpha-password"}).status_code==401
+
+    assert '"event":"auth_login"' in caplog.text
+    assert '"event":"demo_account_provisioning"' in caplog.text
+    assert '"password_verified":true' in caplog.text
+    assert '"password_verified":false' in caplog.text
+    assert '"configured_password_matches":true' in caplog.text
+    for secret_or_identifier in (email,password,DEMO_PROVISION_TEST_TOKEN,"password_hash","access_token"):
+        assert secret_or_identifier not in caplog.text
 
 def test_demo_logins_reject_wrong_password_and_inactive_accounts(client,monkeypatch):
     configure_demo_provisioning(monkeypatch)

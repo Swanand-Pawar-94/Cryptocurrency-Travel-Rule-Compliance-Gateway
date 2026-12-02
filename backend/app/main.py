@@ -15,7 +15,7 @@ from typing import Literal
 from .db import Base, engine, get_db, SessionLocal
 from . import models as m
 from .schemas import RegisterIn, LoginIn, TokenOut, VaspIn, VaspUpdate, ComplianceRequestIn, StatusUpdate, RequestDecision, UserActiveUpdate, UserRoleUpdate, AdminUserCreate, FindingResolution
-from .security import hash_password, verify_password, create_access_token, decode_token, issue_credential, hash_credential, encrypt, sign_payload, decrypt, verify_payload
+from .security import hash_password, create_access_token, decode_token, issue_credential, hash_credential, encrypt, sign_payload, decrypt, verify_payload
 from .config import settings
 from .services.compliance import evaluate_request, risk_score
 from .services.standardization import STANDARDIZATION_VERSION, standardize_exchange
@@ -24,6 +24,8 @@ from .services.demo_provisioning import (
     ProvisioningConflict,
     provision_demo_accounts,
 )
+from .services.authentication import authenticate_user
+from .diagnostics import emit_diagnostic
 
 oauth = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -182,9 +184,10 @@ def register(body:RegisterIn, db:Session=Depends(get_db)):
 
 @app.post("/api/v1/auth/login", response_model=TokenOut)
 def login(body:LoginIn, db:Session=Depends(get_db)):
-    user=db.query(m.User).filter_by(email=body.email.lower()).first()
-    if not user or not user.is_active or not verify_password(body.password,user.password_hash):
+    result=authenticate_user(db,body.email,body.password)
+    if result.user is None:
         log_event(db,"LOGIN_FAILED","user",actor=None,details={"result":"FAILURE"}); db.commit(); raise HTTPException(401,"Invalid email or password")
+    user=result.user
     log_event(db,"LOGIN_SUCCEEDED","user",user.id,user.id,user.vasp_id); db.commit()
     return {"access_token":create_access_token(str(user.id))}
 
@@ -195,6 +198,7 @@ def provision_demo_accounts_once(
 ):
     configured_token = settings.demo_provisioning_token
     if settings.app_env != "production" or configured_token is None:
+        emit_diagnostic("demo_provisioning",decision="unavailable",reason="not_enabled")
         raise HTTPException(404,"Not found")
     expected = configured_token.get_secret_value()
     if (
@@ -202,12 +206,17 @@ def provision_demo_accounts_once(
         or not x_demo_provisioning_token.isascii()
         or not secrets.compare_digest(x_demo_provisioning_token, expected)
     ):
+        emit_diagnostic("demo_provisioning",decision="rejected",reason="invalid_operator_token",token_present=bool(x_demo_provisioning_token))
         raise HTTPException(401,"Invalid provisioning token")
     try:
-        return {"status":"completed", **provision_demo_accounts(db, settings)}
+        result=provision_demo_accounts(db, settings)
+        emit_diagnostic("demo_provisioning",decision="completed",accounts_created=sum(value=="created" for value in result["accounts"].values()),accounts_existing=sum(value=="existing_unchanged" for value in result["accounts"].values()))
+        return {"status":"completed", **result}
     except ProvisioningConfigurationError:
+        emit_diagnostic("demo_provisioning",decision="failed",reason="invalid_account_configuration")
         raise HTTPException(503,"Demo provisioning account settings are incomplete or invalid")
     except ProvisioningConflict as exc:
+        emit_diagnostic("demo_provisioning",decision="failed",reason="record_conflict")
         raise HTTPException(409,str(exc))
 
 @app.get("/api/v1/auth/me")
