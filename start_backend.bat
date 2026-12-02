@@ -28,7 +28,7 @@ if errorlevel 1 (
 )
 
 :check_revision
-".venv\Scripts\python.exe" -m alembic current | findstr /C:"0007_unique_sender_transaction_reference" >nul
+".venv\Scripts\python.exe" -m alembic current | findstr /C:"0008_user_mobile_number" >nul
 if errorlevel 1 (
   echo Database is not at the current migration head. Backend was not started.
   echo Inspect and back up DATABASE_URL, then run python -m alembic upgrade head.

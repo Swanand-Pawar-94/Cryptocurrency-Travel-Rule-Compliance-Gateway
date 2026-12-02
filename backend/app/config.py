@@ -3,6 +3,7 @@ from pydantic import Field, field_validator, model_validator
 from cryptography.fernet import Fernet
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import urlsplit
 
 class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
@@ -22,6 +23,25 @@ class Settings(BaseSettings):
     bootstrap_admin_password: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_postgres_url(cls, value):
+        # Render exposes standard postgres:// or postgresql:// URLs. This project
+        # uses psycopg v3, so select its SQLAlchemy dialect without changing the
+        # DATABASE_URL environment variable the operator configures.
+        if isinstance(value, str):
+            value = value.strip()
+            if value.startswith("postgres://"):
+                return "postgresql+psycopg://" + value[len("postgres://"):]
+            if value.startswith("postgresql://"):
+                return "postgresql+psycopg://" + value[len("postgresql://"):]
+        return value
+
+    @field_validator("cors_origins")
+    @classmethod
+    def normalize_cors_origins(cls, value):
+        return ",".join(origin.strip().rstrip("/") for origin in value.split(",") if origin.strip())
+
     @field_validator("encryption_key")
     @classmethod
     def valid_fernet_key(cls, value):
@@ -37,9 +57,30 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def prevent_demo_bootstrap_in_production(self):
-        if self.app_env.strip().lower() == "production" and self.demo_seed:
-            raise ValueError("DEMO_SEED must be false when APP_ENV=production")
+    def validate_production_settings(self):
+        if self.app_env.strip().lower() == "production":
+            if self.demo_seed:
+                raise ValueError("DEMO_SEED must be false when APP_ENV=production")
+            if not self.database_url.startswith("postgresql+psycopg://"):
+                raise ValueError("APP_ENV=production requires a PostgreSQL DATABASE_URL")
+            origins = [origin for origin in self.cors_origins.split(",") if origin]
+            if not origins:
+                raise ValueError("CORS_ORIGINS must list the production frontend origin(s)")
+            for origin in origins:
+                try:
+                    parsed = urlsplit(origin)
+                except ValueError as exc:
+                    raise ValueError("CORS_ORIGINS must contain exact HTTPS origins") from exc
+                if (
+                    "*" in origin
+                    or parsed.scheme != "https"
+                    or not parsed.hostname
+                    or parsed.path
+                    or parsed.query
+                    or parsed.fragment
+                    or parsed.hostname.lower() in {"localhost", "127.0.0.1", "::1"}
+                ):
+                    raise ValueError("CORS_ORIGINS must contain exact HTTPS production origins without wildcards or paths")
         return self
 
 settings = Settings()

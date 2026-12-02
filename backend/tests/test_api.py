@@ -139,6 +139,32 @@ def test_alembic_upgrade_head_adds_nullable_mobile_number_on_sqlite():
     finally:
         migration_engine.dispose()
 
+def test_production_settings_normalize_render_postgres_and_require_explicit_https_cors():
+    from app.config import Settings
+    from pydantic import ValidationError
+
+    key=Fernet.generate_key().decode()
+    common={
+        "app_env":"production",
+        "jwt_secret":"production-test-secret-that-is-long-enough",
+        "encryption_key":key,
+        "cors_origins":"https://northstar-demo.vercel.app/,https://northstar.example",
+        "demo_seed":False,
+    }
+    settings=Settings(database_url="postgres://demo:pw@db.example/northstar?sslmode=require",**common)
+    assert settings.database_url=="postgresql+psycopg://demo:pw@db.example/northstar?sslmode=require"
+    assert settings.cors_origins=="https://northstar-demo.vercel.app,https://northstar.example"
+    assert Settings(database_url="postgresql://demo:pw@db.example/northstar",**common).database_url.startswith("postgresql+psycopg://")
+
+    with pytest.raises(ValidationError,match="requires a PostgreSQL"):
+        Settings(database_url="sqlite:///./travelrule.db",**common)
+    with pytest.raises(ValidationError,match="exact HTTPS"):
+        Settings(database_url="postgres://demo:pw@db.example/northstar",**{**common,"cors_origins":"*"})
+    with pytest.raises(ValidationError,match="CORS_ORIGINS"):
+        Settings(database_url="postgres://demo:pw@db.example/northstar",**{**common,"cors_origins":"http://localhost:5173"})
+    with pytest.raises(ValidationError,match="DEMO_SEED"):
+        Settings(database_url="postgres://demo:pw@db.example/northstar",**{**common,"demo_seed":True})
+
 def test_isolated_demo_seed_creates_real_scoped_workflows_and_validation_is_not_persisted(client):
     from app.scripts.seed_demo import seed_demo
 
@@ -507,21 +533,72 @@ def test_sqlite_exact_amount_migration_adds_text_without_rebuilding_request_tabl
     spec=importlib.util.spec_from_file_location("migration_0006",migration_path)
     migration=importlib.util.module_from_spec(spec); spec.loader.exec_module(migration)
     with database.begin() as connection:
-        connection.execute(text("CREATE TABLE compliance_requests (id INTEGER PRIMARY KEY, amount NUMERIC(24, 10) NOT NULL)"))
-        connection.execute(text("INSERT INTO compliance_requests (id, amount) VALUES (1, 1234.5)"))
+        connection.execute(text("CREATE TABLE compliance_requests (id INTEGER PRIMARY KEY, amount NUMERIC(24, 10) NULL)"))
+        connection.execute(text("INSERT INTO compliance_requests (id, amount) VALUES (1, 1234.5), (2, 0), (3, NULL)"))
         context=MigrationContext.configure(connection)
         with Operations.context(context): migration.upgrade()
         columns={item["name"]:item for item in inspect(connection).get_columns("compliance_requests")}
         assert "amount" in columns and "amount_exact" in columns
         copied=connection.execute(text("SELECT amount_exact, typeof(amount_exact) FROM compliance_requests WHERE id=1")).one()
         assert copied==("1234.5","text")
-        connection.execute(text("UPDATE compliance_requests SET amount_exact='12345678901234.1234567890' WHERE id=1"))
+        assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=2")).scalar_one()=="0"
+        assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=3")).scalar_one()=="0"
+
+        # Simulate a partially-present column, existing precise data, an exact
+        # zero, a NULL target, and a row still carrying the column default.
+        connection.execute(text("UPDATE compliance_requests SET amount=555, amount_exact='12345678901234.1234567890' WHERE id=1"))
+        connection.execute(text("UPDATE compliance_requests SET amount=12, amount_exact='0' WHERE id=3"))
+        connection.execute(text("INSERT INTO compliance_requests (id, amount) VALUES (4, 88.625)"))
         with Operations.context(context): migration.upgrade()
         preserved=connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=1")).scalar_one()
         assert preserved=="12345678901234.1234567890"
+        assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=2")).scalar_one()=="0"
+        assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=3")).scalar_one()=="12"
+        assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=4")).scalar_one()=="88.625"
+        with Operations.context(context): migration.upgrade()
+        assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=1")).scalar_one()==preserved
         with pytest.raises(RuntimeError,match="lose precision"):
             with Operations.context(context): migration.downgrade()
         assert connection.execute(text("SELECT amount_exact FROM compliance_requests WHERE id=1")).scalar_one()==preserved
+    database.dispose()
+
+def test_postgresql_amount_migration_compiles_as_numeric_to_numeric():
+    import importlib.util
+    from pathlib import Path
+    from sqlalchemy.dialects import postgresql
+
+    migration_path=Path(__file__).resolve().parents[1]/"migrations"/"versions"/"0006_sqlite_exact_amounts.py"
+    spec=importlib.util.spec_from_file_location("migration_0006_postgresql",migration_path)
+    migration=importlib.util.module_from_spec(spec); spec.loader.exec_module(migration)
+    sql=str(migration._amount_backfill_statement("postgresql").compile(
+        dialect=postgresql.dialect(),compile_kwargs={"literal_binds":True}
+    )).lower()
+    compact=sql.replace(" ", "")
+    assert "setamount_exact=cast(compliance_requests.amountasnumeric(24,10))" in compact
+    assert "astext" not in compact
+    assert "amount_exact is null" in sql
+    assert "amount is not null" in sql
+
+def test_sqlite_amount_backfill_repairs_partial_nullable_column_without_overwrite(tmp_path):
+    import importlib.util
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from pathlib import Path
+    from sqlalchemy import create_engine, text
+
+    migration_path=Path(__file__).resolve().parents[1]/"migrations"/"versions"/"0006_sqlite_exact_amounts.py"
+    spec=importlib.util.spec_from_file_location("migration_0006_partial",migration_path)
+    migration=importlib.util.module_from_spec(spec); spec.loader.exec_module(migration)
+    database=create_engine(f"sqlite:///{tmp_path / 'partial-amount.db'}")
+    with database.begin() as connection:
+        connection.execute(text("CREATE TABLE compliance_requests (id INTEGER PRIMARY KEY, amount NUMERIC(24, 10) NULL, amount_exact VARCHAR(35) NULL)"))
+        connection.execute(text("INSERT INTO compliance_requests (id, amount, amount_exact) VALUES (1, 125.125, NULL), (2, 99, '777.25'), (3, 6.5, '0'), (4, 0, '0'), (5, NULL, NULL)"))
+        context=MigrationContext.configure(connection)
+        with Operations.context(context): migration.upgrade()
+        amounts=dict(connection.execute(text("SELECT id, amount_exact FROM compliance_requests")).all())
+        assert amounts=={1:"125.125",2:"777.25",3:"6.5",4:"0",5:None}
+        with Operations.context(context): migration.upgrade()
+        assert dict(connection.execute(text("SELECT id, amount_exact FROM compliance_requests")).all())==amounts
     database.dispose()
 
 def test_transaction_reference_migration_creates_unique_index_and_refuses_ambiguous_data(tmp_path):

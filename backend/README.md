@@ -34,8 +34,53 @@ call .venv\Scripts\activate.bat
 python -m pytest -q
 ```
 
-The test suite uses unique temporary SQLite databases, exercises authentication and JWT expiry/signature rejection, VASP isolation, input validation, encryption and integrity, receiver inbox/decisions, idempotency, per-sender reference uniqueness, acknowledgment-gated completion, UTC timestamps, status history, administrator permissions, analytics, exact amount precision and retained legacy-column writes, safe repeatable demo seeding, foreign-key enforcement, legacy SQLite amount migration, and Alembic replay on a fresh SQLite database. Latest result: **23 passed**, with one Starlette/httpx TestClient deprecation warning. It does not drop tables in the configured development database.
+The test suite uses unique temporary SQLite databases, exercises authentication and JWT expiry/signature rejection, VASP isolation, input validation, encryption and integrity, receiver inbox/decisions, idempotency, per-sender reference uniqueness, acknowledgment-gated completion, UTC timestamps, status history, administrator permissions, analytics, exact amount precision and retained legacy-column writes, safe repeatable demo seeding, foreign-key enforcement, SQLite migrations, and production configuration checks. PostgreSQL amount-backfill SQL is also compiled with the PostgreSQL dialect to ensure numeric-to-numeric conversion. Latest migration-fix result: **34 passed**, with one Starlette/httpx TestClient deprecation warning. It does not drop tables in the configured development database and does not replace an integration run against PostgreSQL.
 
 ## Deployment and limitations
 
-The local transport is not a remote VASP integration. There is no peer-authenticated TLS transport, durable outbox/retry worker, independent public-key VASP signature, or API credential authentication. The supported identity shape is a validated subset, not full IVMS 101 conformance or certification. The risk threshold is a configurable demonstration rule, not jurisdiction-specific compliance advice. PostgreSQL is supported by `DATABASE_URL`, but these tests do not replace a live PostgreSQL integration run. SQLite values written before revision `0006_sqlite_exact_amounts` may already have rounded decimal fractions; migration preserves but cannot reconstruct them. Downgrade of that revision is blocked to preserve exact decimal data. Revision `0007_unique_sender_transaction_reference` enforces unique references per sending VASP and stops without changing rows if older duplicate pairs exist. Review-required exchanges must be acknowledged by the receiving VASP before admin completion. See [API_DOCUMENTATION.md](API_DOCUMENTATION.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md), and [ARCHITECTURE.md](ARCHITECTURE.md).
+The local transport is not a remote VASP integration. There is no peer-authenticated TLS transport, durable outbox/retry worker, independent public-key VASP signature, or API credential authentication. The supported identity shape is a validated subset, not full IVMS 101 conformance or certification. The risk threshold is a configurable demonstration rule, not jurisdiction-specific compliance advice. PostgreSQL is supported by `DATABASE_URL`, but these tests do not replace a live PostgreSQL integration run. SQLite values written before revision `0006_sqlite_exact_amounts` may already have rounded decimal fractions; migration preserves but cannot reconstruct them. Downgrade of that revision is blocked to preserve exact decimal data. Revision `0007_unique_sender_transaction_reference` enforces unique references per sending VASP and stops without changing rows if older duplicate pairs exist; revision `0008_user_mobile_number` adds an optional, legacy-compatible user profile field. Review-required exchanges must be acknowledged by the receiving VASP before admin completion. See [API_DOCUMENTATION.md](API_DOCUMENTATION.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md), and [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Render Docker deployment
+
+Create a Render **Web Service** from this repository using the Docker runtime. Set:
+
+| Render setting | Value |
+|---|---|
+| Runtime / Language | Docker |
+| Root Directory | `backend` |
+| Dockerfile Path | `./Dockerfile` |
+| Docker Context | `.` |
+| Build Command | Leave blank; Render builds the Dockerfile |
+| Start Command | Leave blank; use the Dockerfile `CMD` |
+| Health Check Path | `/health` |
+
+The image runs `python -m uvicorn app.main:app` as an unprivileged user, binds `0.0.0.0`, and listens on Render's `PORT` (default `10000`). It does not run Alembic at startup. `/health` checks database connectivity and returns a non-200 response if the configured database is unavailable.
+
+Set these Render environment variables:
+
+| Name | Required value |
+|---|---|
+| `APP_ENV` | `production` |
+| `DATABASE_URL` | Render PostgreSQL **Internal Database URL** |
+| `JWT_SECRET` | A private random string of at least 32 characters |
+| `ENCRYPTION_KEY` | A private valid Fernet key |
+| `CORS_ORIGINS` | Exact Vercel origin, e.g. `https://your-project.vercel.app`; comma-separate additional exact production origins |
+| `DEMO_SEED` | `false` |
+
+Render's standard `postgres://` and `postgresql://` database URLs are normalized to SQLAlchemy's installed `postgresql+psycopg://` driver. Production configuration rejects SQLite, demo seeding, wildcard CORS, localhost CORS, and non-HTTPS origins. The Docker build context excludes `.env` files, local databases, test files, and demo data. Keep `JWT_SECRET` and `ENCRYPTION_KEY` in Render's secret environment settings; neither belongs in the repository or frontend variables.
+
+For the Vercel frontend, set its existing `VITE_API_BASE_URL` build-time variable to the Render service's HTTPS URL (for example `https://northstar-api.onrender.com`, without a trailing slash), then redeploy Vercel. Add the exact deployed Vercel site origin—not the API URL—to Render's `CORS_ORIGINS`.
+
+Optional settings include `ACCESS_TOKEN_MINUTES`, `REVIEW_THRESHOLD_AMOUNT`, `SUPPORTED_ASSETS`, `SUPPORTED_NETWORKS`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`. Bootstrap credentials are only needed when the service must create its first administrator; the application stores a password hash. Do not set demo credentials or `DEMO_SEED=true` in production.
+
+### Apply the schema safely
+
+Back up the Render PostgreSQL database and review its current Alembic revision before changing it. Do not configure a pre-deploy or startup migration. Once the service has a successful Docker build artifact, run a **manual** Render one-off job so it inherits the service's `DATABASE_URL` and other environment variables. With Render CLI authenticated:
+
+```sh
+render jobs create <render-service-id> --start-command "python -m alembic current"
+render jobs create <render-service-id> --start-command "python -m alembic upgrade head"
+render jobs create <render-service-id> --start-command "python -m alembic current"
+```
+
+Review each job's logs and confirm the final revision is `0008_user_mobile_number`. Run the upgrade once, only after confirming the backup and target database. One-off jobs use the service's latest successful build artifact and configured environment; Render documents this workflow at [One-Off Jobs](https://render.com/docs/one-off-jobs). The Docker start command deliberately does not alter schema. The SQLite demo remains a local-only setup and production configuration refuses SQLite.

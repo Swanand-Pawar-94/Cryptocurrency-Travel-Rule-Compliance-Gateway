@@ -82,6 +82,8 @@ Request bodies accept `amount` as a JSON number or decimal string. Exchange-list
 
 Migration `0007_unique_sender_transaction_reference` enforces per-sender uniqueness. It stops without changing rows if an upgraded database contains duplicate sender/reference pairs that need manual review. Fresh schema creation may already include the index because revision `0001_initial` uses current model metadata; revision 0007 detects and skips an existing index.
 
+Revision `0008_user_mobile_number` adds nullable `users.mobile_number` storage for legacy compatibility. Current source migration head: `0008_user_mobile_number`.
+
 The local rule catalog comes from `SUPPORTED_ASSETS` and `SUPPORTED_NETWORKS`; `REVIEW_THRESHOLD_AMOUNT` sets the high-value rule. Unrecognized/unspecified network and asset values and threshold matches create persisted findings. There is no external AML/sanctions service.
 
 ## Compliance findings and risk

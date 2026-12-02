@@ -26,6 +26,10 @@ The local adapter is in-process and is not remote VASP delivery. Findings are de
 
 The backend also supports `ACCESS_TOKEN_MINUTES`, `REVIEW_THRESHOLD_AMOUNT`, `SUPPORTED_ASSETS`, `SUPPORTED_NETWORKS`, `CORS_ORIGINS`, `DEMO_SEED`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`. The threshold and catalogs are deployment configuration; the UI does not provide runtime editing.
 
+## Render backend deployment
+
+The backend Docker image and Render environment setup are documented in [backend/README.md](backend/README.md#render-docker-deployment). The production API requires Render PostgreSQL and an exact HTTPS Vercel origin in `CORS_ORIGINS`; the local SQLite demo remains separate.
+
 ## Start locally (Windows CMD)
 
 For a guarded start of both services, run `start_all.bat` from the project root. It refuses occupied ports and does not stop existing processes. It asks before upgrading the configured database. For separate CMD windows, the manual commands are:
@@ -45,7 +49,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173
 
 Open `http://127.0.0.1:5173`. Backend health and OpenAPI are at `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/docs`. Startup scripts check the expected ports and stop with a diagnostic if a listener is present; they never terminate an existing process. Identify the owner from its terminal before restarting it.
 
-Before migrating an existing database, inspect the effective `DATABASE_URL`, run `python -m alembic current`, and make a backup appropriate to that database. Do not reset the database. On 2026-11-25 the configured local SQLite file was read-only checked at `0007_unique_sender_transaction_reference`, which is also the current source head; no migration or demo seed was run against it during final verification. It contains existing accounts and VASP records, so use a separate isolated database for a fresh demo. See `FINAL_LIVE_VERIFICATION_REPORT.md` for the observed database counts and the audit event noted during the verification window.
+Before migrating an existing database, inspect the effective `DATABASE_URL`, run `python -m alembic current`, and make a backup appropriate to that database. Do not reset the database. On 2026-11-25 the configured local SQLite file was read-only checked at `0007_unique_sender_transaction_reference` (the source head at that time); no migration or demo seed was run against it during final verification. Current source head: `0008_user_mobile_number`. The configured file contains existing accounts and VASP records, so use a separate isolated database for a fresh demo. See `FINAL_LIVE_VERIFICATION_REPORT.md` for the observed database counts and the audit event noted during the verification window.
 
 ## Demo
 

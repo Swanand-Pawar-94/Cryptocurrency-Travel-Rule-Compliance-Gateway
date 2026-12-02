@@ -1,5 +1,20 @@
 # Backend development status
 
+## PostgreSQL amount migration correction — 2026-12-02
+
+- Fixed revision `0006_sqlite_exact_amounts` so PostgreSQL backfills `NUMERIC(24, 10)` directly from the legacy numeric column, while SQLite retains its text cast for exact-decimal storage. The update excludes NULL source values and only fills a NULL/zero target, so retrying after a partial column addition does not overwrite a populated non-zero exact amount.
+- Migration tests cover SQLite fresh/partial-column retries, NULL/zero/populated values and preservation; the PostgreSQL dialect compilation check confirms the generated backfill casts NUMERIC to `NUMERIC(24, 10)` and never to text.
+- Backend: **34 passed**, one Starlette/httpx deprecation warning. Frontend: **62 passed**. Frontend production build passed; existing Three.js chunk-size warning remains.
+- A live PostgreSQL-compatible database was not available in this environment (no PostgreSQL server utilities and Docker Engine unavailable). Production data was not accessed or modified; the PostgreSQL-dialect compilation test is not a database integration test.
+
+## Render deployment preparation — 2026-12-02
+
+- The Docker image starts the inspected `app.main:app` entry point as a non-root user, binds `0.0.0.0`, and uses Render's `PORT` (default `10000`). Startup no longer runs database migrations automatically.
+- `DATABASE_URL` accepts Render's standard `postgres://` and `postgresql://` schemes and normalizes them to the installed psycopg v3 SQLAlchemy dialect. Production startup rejects SQLite, demo seeding, wildcard/local CORS, and non-HTTPS origins. Set exact Vercel site origins through `CORS_ORIGINS`.
+- `/health` checks database connectivity and is configured as the Render HTTP health-check path. `.dockerignore` excludes `.env`, local databases, tests, and demo data; backend `.env` is Git-ignored and is not tracked.
+- Migration `0008_user_mobile_number` was replayed twice against a temporary in-memory SQLite database. The configured database was not accessed or migrated, and no deployment was performed.
+- Backend results: **32 passed** (one Starlette/httpx deprecation warning). Frontend results: **62 passed**. Production frontend build passed with the existing Three.js large-chunk warning. Docker image build and live Render/PostgreSQL deployment remain unverified.
+
 Verified from the source tree on 2026-11-23. This describes a local functional prototype and does not claim production readiness or regulatory certification. Earlier verification counts below are historical; the completion report at repository root contains the latest results.
 
 ## Implemented

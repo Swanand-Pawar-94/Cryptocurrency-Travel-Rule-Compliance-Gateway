@@ -43,7 +43,7 @@ python -m alembic upgrade head
 python -m alembic current
 ```
 
-The current migration head is `0007_unique_sender_transaction_reference`. Revision 0007 stops with an error if duplicate sender/reference pairs exist; it does not delete or rewrite them. Do not reset the SQLite file to recover from a migration error.
+The current source migration head is `0008_user_mobile_number`. Revision 0007 stops with an error if duplicate sender/reference pairs exist; it does not delete or rewrite them. Revision 0008 adds nullable mobile-number storage so existing accounts remain valid. Do not reset the SQLite file to recover from a migration error.
 
 ## 4. Optional fictional demo seed
 
