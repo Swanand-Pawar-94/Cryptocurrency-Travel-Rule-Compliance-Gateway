@@ -72,7 +72,7 @@ call .venv\Scripts\activate.bat
 python -m pytest -q
 ```
 
-Apply migrations separately only after inspecting `DATABASE_URL`, checking the current revision, and backing up an existing database; see [SETUP_GUIDE.md](SETUP_GUIDE.md).
+For local development, run migrations separately only after inspecting `DATABASE_URL`, checking the current revision, and making an appropriate backup; see [SETUP_GUIDE.md](SETUP_GUIDE.md). The Render Docker deployment runs `python -m alembic upgrade head` before Uvicorn starts and refuses to serve if migration or schema verification fails; see [backend/README.md](backend/README.md#free-plan-migration-behavior).
 
 Frontend, from `frontend`:
 

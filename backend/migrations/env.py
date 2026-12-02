@@ -3,10 +3,19 @@ from alembic import context
 from app.config import settings
 from app.db import Base, engine
 from app import models
+from app.migration_support import acquire_migration_lock
 config=context.config
 config.set_main_option("sqlalchemy.url",settings.database_url.replace("%","%%"))
 if config.config_file_name: fileConfig(config.config_file_name)
 target_metadata=Base.metadata
+
+def _run_migrations(connection):
+    context.configure(connection=connection,target_metadata=target_metadata,compare_type=True)
+    with context.begin_transaction():
+        # The lock is transaction-scoped and released with this Alembic run.
+        acquire_migration_lock(connection)
+        context.run_migrations()
+
 def run_migrations_offline():
     context.configure(url=settings.database_url,target_metadata=target_metadata,literal_binds=True,compare_type=True)
     with context.begin_transaction(): context.run_migrations()
@@ -15,11 +24,9 @@ def run_migrations_online():
     # replayed against a temporary database without changing application config.
     supplied_connection = config.attributes.get("connection")
     if supplied_connection is not None:
-        context.configure(connection=supplied_connection,target_metadata=target_metadata,compare_type=True)
-        with context.begin_transaction(): context.run_migrations()
+        _run_migrations(supplied_connection)
     else:
         with engine.connect() as connection:
-            context.configure(connection=connection,target_metadata=target_metadata,compare_type=True)
-            with context.begin_transaction(): context.run_migrations()
+            _run_migrations(connection)
 if context.is_offline_mode(): run_migrations_offline()
 else: run_migrations_online()

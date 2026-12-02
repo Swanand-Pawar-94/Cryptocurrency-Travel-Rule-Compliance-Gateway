@@ -165,6 +165,27 @@ def test_production_settings_normalize_render_postgres_and_require_explicit_http
     with pytest.raises(ValidationError,match="DEMO_SEED"):
         Settings(database_url="postgres://demo:pw@db.example/northstar",**{**common,"demo_seed":True})
 
+def test_postgresql_alembic_lock_is_transaction_scoped_and_sqlite_skips_it():
+    from app.migration_support import acquire_migration_lock
+
+    class Connection:
+        def __init__(self,dialect_name):
+            self.dialect=type("Dialect",(),{"name":dialect_name})()
+            self.calls=[]
+        def execute(self,statement,parameters):
+            self.calls.append((str(statement),parameters))
+
+    postgres=Connection("postgresql")
+    acquire_migration_lock(postgres)
+    assert len(postgres.calls)==1
+    statement,parameters=postgres.calls[0]
+    assert "pg_advisory_xact_lock" in statement
+    assert parameters=={"namespace":0x4E535452,"lock_id":1}
+
+    sqlite=Connection("sqlite")
+    acquire_migration_lock(sqlite)
+    assert sqlite.calls==[]
+
 def test_isolated_demo_seed_creates_real_scoped_workflows_and_validation_is_not_persisted(client):
     from app.scripts.seed_demo import seed_demo
 
@@ -507,7 +528,9 @@ def test_alembic_replays_all_revisions_on_fresh_sqlite(tmp_path):
         config.attributes["connection"]=connection
         command.upgrade(config,"head")
     inspector=inspect(migration_engine)
-    assert "identity_information" in inspector.get_table_names()
+    table_names=set(inspector.get_table_names())
+    assert {"roles","users","vasps","compliance_requests","identity_information","audit_logs"} <= table_names
+    assert "identity_information" in table_names
     assert "idempotency_digest" in {column["name"] for column in inspector.get_columns("compliance_requests")}
     indexes={index["name"] for index in inspector.get_indexes("compliance_requests")}
     assert "ix_requests_sender_status_created" in indexes

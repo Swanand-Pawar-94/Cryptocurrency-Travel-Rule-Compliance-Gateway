@@ -9,11 +9,19 @@
 
 ## Render deployment preparation — 2026-12-02
 
-- The Docker image starts the inspected `app.main:app` entry point as a non-root user, binds `0.0.0.0`, and uses Render's `PORT` (default `10000`). Startup no longer runs database migrations automatically.
+- The Docker image starts the inspected `app.main:app` entry point through `python -m app.scripts.start_server` as a non-root user. The launcher runs `python -m alembic upgrade head`, verifies every model table, then binds Uvicorn to `0.0.0.0` on Render's `PORT` (default `10000`). Migration failure or missing tables stops startup before Uvicorn.
+- PostgreSQL Alembic runs use a transaction-scoped advisory lock to serialize overlapping instance starts. SQLite local migrations skip this lock and preserve the local development workflow.
 - `DATABASE_URL` accepts Render's standard `postgres://` and `postgresql://` schemes and normalizes them to the installed psycopg v3 SQLAlchemy dialect. Production startup rejects SQLite, demo seeding, wildcard/local CORS, and non-HTTPS origins. Set exact Vercel site origins through `CORS_ORIGINS`.
 - `/health` checks database connectivity and is configured as the Render HTTP health-check path. `.dockerignore` excludes `.env`, local databases, tests, and demo data; backend `.env` is Git-ignored and is not tracked.
 - Migration `0008_user_mobile_number` was replayed twice against a temporary in-memory SQLite database. The configured database was not accessed or migrated, and no deployment was performed.
-- Backend results: **32 passed** (one Starlette/httpx deprecation warning). Frontend results: **62 passed**. Production frontend build passed with the existing Three.js large-chunk warning. Docker image build and live Render/PostgreSQL deployment remain unverified.
+- Backend results from the earlier Render configuration pass: **32 passed** (one Starlette/httpx deprecation warning). Frontend results at that pass: **62 passed**. Production frontend build passed with the existing Three.js large-chunk warning. Docker image build and live Render/PostgreSQL deployment were not verified in that pass.
+
+## Render free-plan startup migration — 2026-12-02
+
+- The container now migrates the configured `DATABASE_URL` before the API process starts, and verifies the complete model table set, including `roles`. Production settings require PostgreSQL; `migrations/env.py` and SQLAlchemy both use the same settings-derived URL.
+- PostgreSQL migration runs serialize with a transaction-scoped advisory lock. Repeated startup at Alembic head performs no schema upgrades. Local SQLite continues to run migrations through the existing Alembic command and does not request a PostgreSQL lock.
+- Startup tests and the SQLite migration replay verify ordering, fail-closed behavior, required tables and preservation of the local workflow. Backend: **40 passed**, one Starlette/httpx deprecation warning. Frontend was not rerun because it was unchanged. Live Render PostgreSQL migration remains unverified; the production database was not accessed or migrated here.
+- Docker image build was not run because Docker Engine is unavailable in this environment.
 
 Verified from the source tree on 2026-11-23. This describes a local functional prototype and does not claim production readiness or regulatory certification. Earlier verification counts below are historical; the completion report at repository root contains the latest results.
 

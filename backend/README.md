@@ -34,7 +34,7 @@ call .venv\Scripts\activate.bat
 python -m pytest -q
 ```
 
-The test suite uses unique temporary SQLite databases, exercises authentication and JWT expiry/signature rejection, VASP isolation, input validation, encryption and integrity, receiver inbox/decisions, idempotency, per-sender reference uniqueness, acknowledgment-gated completion, UTC timestamps, status history, administrator permissions, analytics, exact amount precision and retained legacy-column writes, safe repeatable demo seeding, foreign-key enforcement, SQLite migrations, and production configuration checks. PostgreSQL amount-backfill SQL is also compiled with the PostgreSQL dialect to ensure numeric-to-numeric conversion. Latest migration-fix result: **34 passed**, with one Starlette/httpx TestClient deprecation warning. It does not drop tables in the configured development database and does not replace an integration run against PostgreSQL.
+The test suite uses unique temporary SQLite databases, exercises authentication and JWT expiry/signature rejection, VASP isolation, input validation, encryption and integrity, receiver inbox/decisions, idempotency, per-sender reference uniqueness, acknowledgment-gated completion, UTC timestamps, status history, administrator permissions, analytics, exact amount precision and retained legacy-column writes, safe repeatable demo seeding, foreign-key enforcement, SQLite migrations, production configuration, and Docker startup ordering/fail-closed behavior. It verifies migration-created tables including `roles` and checks PostgreSQL's advisory-lock behavior without connecting to a live server. PostgreSQL amount-backfill SQL is also compiled with the PostgreSQL dialect to ensure numeric-to-numeric conversion. Latest backend result: **40 passed**, with one Starlette/httpx TestClient deprecation warning. It does not drop tables in the configured development database and does not replace an integration run against PostgreSQL.
 
 ## Deployment and limitations
 
@@ -46,6 +46,7 @@ Create a Render **Web Service** from this repository using the Docker runtime. S
 
 | Render setting | Value |
 |---|---|
+| Plan | Free |
 | Runtime / Language | Docker |
 | Root Directory | `backend` |
 | Dockerfile Path | `./Dockerfile` |
@@ -54,7 +55,7 @@ Create a Render **Web Service** from this repository using the Docker runtime. S
 | Start Command | Leave blank; use the Dockerfile `CMD` |
 | Health Check Path | `/health` |
 
-The image runs `python -m uvicorn app.main:app` as an unprivileged user, binds `0.0.0.0`, and listens on Render's `PORT` (default `10000`). It does not run Alembic at startup. `/health` checks database connectivity and returns a non-200 response if the configured database is unavailable.
+The image runs `python -m app.scripts.start_server` as an unprivileged user. Before starting Uvicorn, this command executes `python -m alembic upgrade head`, verifies that every SQLAlchemy model table exists (including `roles`), and then starts `app.main:app` bound to `0.0.0.0` on Render's `PORT` (default `10000`). A failed migration or missing table prevents the API from starting and is reported in the service logs. PostgreSQL migrations acquire a transaction-scoped advisory lock so overlapping service starts serialize; repeated upgrades at head are no-ops. SQLite migrations retain the existing local path without the PostgreSQL lock. `/health` checks database connectivity and returns a non-200 response if the configured database is unavailable.
 
 Set these Render environment variables:
 
@@ -73,14 +74,8 @@ For the Vercel frontend, set its existing `VITE_API_BASE_URL` build-time variabl
 
 Optional settings include `ACCESS_TOKEN_MINUTES`, `REVIEW_THRESHOLD_AMOUNT`, `SUPPORTED_ASSETS`, `SUPPORTED_NETWORKS`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`. Bootstrap credentials are only needed when the service must create its first administrator; the application stores a password hash. Do not set demo credentials or `DEMO_SEED=true` in production.
 
-### Apply the schema safely
+### Free-plan migration behavior
 
-Back up the Render PostgreSQL database and review its current Alembic revision before changing it. Do not configure a pre-deploy or startup migration. Once the service has a successful Docker build artifact, run a **manual** Render one-off job so it inherits the service's `DATABASE_URL` and other environment variables. With Render CLI authenticated:
+No separate migration service or manual database shell is required. Configure `APP_ENV=production` and the Render PostgreSQL internal URL in `DATABASE_URL`, then deploy the Docker service on the free web-service plan. The container runs Alembic before Uvicorn on each start. Alembic applies only revisions not yet recorded in `alembic_version`; already-current databases are unchanged. The PostgreSQL advisory transaction lock prevents concurrent application starts from applying revisions at the same time.
 
-```sh
-render jobs create <render-service-id> --start-command "python -m alembic current"
-render jobs create <render-service-id> --start-command "python -m alembic upgrade head"
-render jobs create <render-service-id> --start-command "python -m alembic current"
-```
-
-Review each job's logs and confirm the final revision is `0008_user_mobile_number`. Run the upgrade once, only after confirming the backup and target database. One-off jobs use the service's latest successful build artifact and configured environment; Render documents this workflow at [One-Off Jobs](https://render.com/docs/one-off-jobs). The Docker start command deliberately does not alter schema. The SQLite demo remains a local-only setup and production configuration refuses SQLite.
+Revision `0001_initial` creates the model tables, including `roles`; subsequent migrations advance the schema through `0008_user_mobile_number`. The startup table check refuses to serve requests if any model table is still missing, so an incorrectly stamped or incomplete schema fails visibly instead of reaching the `roles` query. For a database with existing data, review the database target and migration history before deploying. Do not reset or recreate it. The Docker command fails closed if Alembic fails. The SQLite demo remains local-only, and production configuration rejects a SQLite URL.
