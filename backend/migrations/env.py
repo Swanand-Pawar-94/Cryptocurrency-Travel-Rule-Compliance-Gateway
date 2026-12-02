@@ -3,7 +3,7 @@ from alembic import context
 from app.config import settings
 from app.db import Base, engine
 from app import models
-from app.migration_support import acquire_migration_lock
+from app.migration_support import acquire_migration_lock, ensure_alembic_version_table
 config=context.config
 config.set_main_option("sqlalchemy.url",settings.database_url.replace("%","%%"))
 if config.config_file_name: fileConfig(config.config_file_name)
@@ -14,6 +14,9 @@ def _run_migrations(connection):
     with context.begin_transaction():
         # The lock is transaction-scoped and released with this Alembic run.
         acquire_migration_lock(connection)
+        # This runs before Alembic reads or updates its revision row. It also
+        # covers direct `alembic upgrade` invocations outside the Docker entrypoint.
+        ensure_alembic_version_table(connection)
         context.run_migrations()
 
 def run_migrations_offline():

@@ -1,5 +1,12 @@
 # Backend development status
 
+## Alembic revision storage width — 2026-12-02
+
+- Alembic 1.20's default `alembic_version.version_num` is `VARCHAR(32)`, shorter than revision `0007_unique_sender_transaction_reference`. Docker startup now initializes the revision table before Alembic; the Alembic environment repeats the idempotent check under its migration lock. A missing table is created empty with `VARCHAR(128)`; an existing short PostgreSQL column is widened to `VARCHAR(128)`. Existing revision rows are preserved, and no revision is stamped or rewritten. SQLite keeps its local workflow; SQLite ignores the declared varchar length, and new revision tables use length 128.
+- The previous failed PostgreSQL `UPDATE alembic_version` occurs within this project's default single Alembic transaction. PostgreSQL supports transactional DDL, and these migrations contain no explicit commit/autocommit boundary, so the failed run should roll back to the last committed revision. The next startup reads the actual database revision and resumes from it; the Render database was not queried here, so its current revision remains unverified.
+- Added regression coverage for missing/existing SQLite tables, revision preservation and long IDs, PostgreSQL widening/create SQL, already-wide columns, startup ordering/fail-closed behavior, and an SQLite migration resume from revision `0006`. Backend: **46 passed**, one existing Starlette/httpx deprecation warning. These PostgreSQL checks use a mocked dialect, not a live PostgreSQL server.
+- No production database was accessed or migrated. Docker image build and live Render migration remain unverified.
+
 ## PostgreSQL amount migration correction — 2026-12-02
 
 - Fixed revision `0006_sqlite_exact_amounts` so PostgreSQL backfills `NUMERIC(24, 10)` directly from the legacy numeric column, while SQLite retains its text cast for exact-decimal storage. The update excludes NULL source values and only fills a NULL/zero target, so retrying after a partial column addition does not overwrite a populated non-zero exact amount.

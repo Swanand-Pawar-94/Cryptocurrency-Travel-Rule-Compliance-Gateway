@@ -518,7 +518,7 @@ def test_sqlite_foreign_keys_are_enabled(client):
 def test_alembic_replays_all_revisions_on_fresh_sqlite(tmp_path):
     from alembic import command
     from alembic.config import Config
-    from sqlalchemy import create_engine, inspect
+    from sqlalchemy import create_engine, inspect, text
     from pathlib import Path
     database=tmp_path / "migration-replay.db"
     migration_engine=create_engine(f"sqlite:///{database}")
@@ -526,10 +526,18 @@ def test_alembic_replays_all_revisions_on_fresh_sqlite(tmp_path):
     config.set_main_option("script_location",str(Path(__file__).resolve().parents[1] / "migrations"))
     with migration_engine.connect() as connection:
         config.attributes["connection"]=connection
+        command.upgrade(config,"0006_sqlite_exact_amounts")
+        connection.commit()
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()=="0006_sqlite_exact_amounts"
         command.upgrade(config,"head")
+        connection.commit()
     inspector=inspect(migration_engine)
     table_names=set(inspector.get_table_names())
     assert {"roles","users","vasps","compliance_requests","identity_information","audit_logs"} <= table_names
+    version_column=next(column for column in inspector.get_columns("alembic_version") if column["name"]=="version_num")
+    assert version_column["type"].length==128
+    with migration_engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()=="0008_user_mobile_number"
     assert "identity_information" in table_names
     assert "idempotency_digest" in {column["name"] for column in inspector.get_columns("compliance_requests")}
     indexes={index["name"] for index in inspector.get_indexes("compliance_requests")}

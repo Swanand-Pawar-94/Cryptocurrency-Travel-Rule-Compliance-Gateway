@@ -4,7 +4,23 @@ import subprocess
 import sys
 
 
+def initialize_migration_metadata() -> None:
+    from app.db import engine
+    from app.migration_support import initialize_alembic_version_table
+
+    initialize_alembic_version_table(engine)
+
+
 def run_migrations() -> int:
+    try:
+        initialize_migration_metadata()
+    except Exception:
+        print(
+            "ERROR: Alembic version-table initialization failed; refusing to start Uvicorn.",
+            file=sys.stderr,
+        )
+        return 1
+
     command = [sys.executable, "-m", "alembic", "upgrade", "head"]
     try:
         return subprocess.run(command, check=False).returncode

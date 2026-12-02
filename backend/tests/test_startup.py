@@ -15,6 +15,7 @@ def test_docker_image_defaults_to_production_and_uses_migration_startup():
 
 def test_startup_runs_alembic_upgrade_head_command(monkeypatch):
     calls=[]
+    monkeypatch.setattr(start_server,"initialize_migration_metadata",lambda: calls.append("initialize"))
     monkeypatch.setattr(
         start_server.subprocess,
         "run",
@@ -22,7 +23,24 @@ def test_startup_runs_alembic_upgrade_head_command(monkeypatch):
     )
 
     assert start_server.run_migrations()==0
-    assert calls==[([start_server.sys.executable,"-m","alembic","upgrade","head"],False)]
+    assert calls==[
+        "initialize",
+        ([start_server.sys.executable,"-m","alembic","upgrade","head"],False),
+    ]
+
+
+def test_startup_does_not_run_alembic_if_version_table_initialization_fails(monkeypatch,capsys):
+    commands=[]
+    monkeypatch.setattr(
+        start_server,
+        "initialize_migration_metadata",
+        lambda: (_ for _ in ()).throw(RuntimeError("database error")),
+    )
+    monkeypatch.setattr(start_server.subprocess,"run",lambda *args,**kwargs: commands.append(args))
+
+    assert start_server.run_migrations()==1
+    assert commands==[]
+    assert "version-table initialization failed" in capsys.readouterr().err
 
 
 def test_startup_does_not_check_schema_or_launch_uvicorn_when_migration_fails(capsys):
