@@ -22,7 +22,7 @@ The local adapter is in-process and is not remote VASP delivery. Findings are de
 - Backend virtual environment at `backend\.venv` and frontend packages at `frontend\node_modules`.
 - SQLite is the default local database. `DATABASE_URL` selects the SQLAlchemy and Alembic database URL; PostgreSQL remains supported for deployment.
 - Keep an existing `backend\.env` and its `JWT_SECRET` and `ENCRYPTION_KEY`. If there is no `.env`, copy `backend\.env.example` once and set unique local secrets. Do not put backend secrets in `VITE_*` variables.
-- `VITE_API_BASE_URL` is optional. When unset, Vite proxies `/api` and `/health` to FastAPI at `127.0.0.1:8000`.
+- `VITE_API_BASE_URL` is a public build-time override. Local development uses Vite's `/api` and `/health` proxy to `127.0.0.1:8000`; a production build defaults to `https://cryptocurrency-travel-rule-compliance.onrender.com` when the variable is unset or blank.
 
 The backend also supports `ACCESS_TOKEN_MINUTES`, `REVIEW_THRESHOLD_AMOUNT`, `SUPPORTED_ASSETS`, `SUPPORTED_NETWORKS`, `CORS_ORIGINS`, `DEMO_SEED`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`. The threshold and catalogs are deployment configuration; the UI does not provide runtime editing.
 

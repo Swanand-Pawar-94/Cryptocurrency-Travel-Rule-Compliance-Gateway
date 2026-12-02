@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AxiosError } from 'axios'
-import { api, apiError, endpoints } from './api.js'
+import { api, apiError, endpoints, PRODUCTION_API_BASE_URL, resolveApiBaseUrl } from './api.js'
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial))
@@ -11,6 +11,32 @@ function memoryStorage(initial = {}) {
     removeItem: (key) => values.delete(key),
   }
 }
+
+test('API base URL uses the Render service in production and preserves local proxying in development', () => {
+  assert.equal(resolveApiBaseUrl({ PROD: true }), PRODUCTION_API_BASE_URL)
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_BASE_URL: 'https://api.example.test/' }), 'https://api.example.test')
+  assert.equal(resolveApiBaseUrl({ PROD: false }), '')
+})
+
+test('login sends the backend LoginIn JSON contract without adding an unauthenticated bearer token', async () => {
+  const previousAdapter = api.defaults.adapter
+  globalThis.sessionStorage = memoryStorage()
+  let captured
+  api.defaults.adapter = async (config) => {
+    captured = config
+    return { data: { access_token: 'test-token', token_type: 'bearer' }, status: 200, statusText: 'OK', headers: {}, config }
+  }
+  try {
+    await endpoints.login({ email: 'member@example.test', password: 'not-a-real-password' })
+    assert.equal(captured.url, '/api/v1/auth/login')
+    assert.equal(captured.method, 'post')
+    assert.deepEqual(JSON.parse(captured.data), { email: 'member@example.test', password: 'not-a-real-password' })
+    assert.match(captured.headers.get('Content-Type'), /application\/json/i)
+    assert.equal(captured.headers.get('Authorization'), undefined)
+  } finally {
+    api.defaults.adapter = previousAdapter
+  }
+})
 
 test('request client attaches session auth and idempotency headers', async () => {
   const previousAdapter = api.defaults.adapter
@@ -64,6 +90,44 @@ test('gateway 5xx responses show a safe backend availability hint instead of the
     await assert.rejects(endpoints.login({ email: 'demo@example.invalid', password: 'not-a-secret-used-in-tests' }), (error) => {
       assert.equal(apiError(error), 'The gateway service is unavailable or could not complete the request. Check that the backend for this environment is running.')
       assert.equal(apiError(error).includes('ECONNREFUSED'), false)
+      return true
+    })
+  } finally {
+    api.defaults.adapter = previousAdapter
+  }
+})
+
+test('browser network errors identify API URL and CORS checks', async () => {
+  const previousAdapter = api.defaults.adapter
+  globalThis.sessionStorage = memoryStorage()
+  api.defaults.adapter = async () => { throw new AxiosError('Network Error', 'ERR_NETWORK') }
+  try {
+    await assert.rejects(endpoints.health(), (error) => {
+      assert.equal(apiError(error), 'The browser received no API response. Check VITE_API_BASE_URL, the API CORS allowlist, and network connectivity.')
+      return true
+    })
+  } finally {
+    api.defaults.adapter = previousAdapter
+  }
+})
+
+test('HTTP 422 validation responses remain distinct from network failures', async () => {
+  const previousAdapter = api.defaults.adapter
+  globalThis.sessionStorage = memoryStorage()
+  api.defaults.adapter = async (config) => {
+    const response = {
+      status: 422,
+      statusText: 'Unprocessable Entity',
+      headers: {},
+      config,
+      data: { detail: [{ loc: ['body', 'email'], msg: 'value is not a valid email', type: 'value_error' }] },
+    }
+    throw new AxiosError('Request failed with status code 422', 'ERR_BAD_REQUEST', config, undefined, response)
+  }
+  try {
+    await assert.rejects(endpoints.login({ email: 'invalid', password: 'test-only' }), (error) => {
+      assert.equal(apiError(error), 'email: value is not a valid email')
+      assert.equal(apiError(error).includes('CORS'), false)
       return true
     })
   } finally {

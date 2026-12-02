@@ -1,6 +1,14 @@
 # Frontend API integration status
 
-The Axios client uses optional `VITE_API_BASE_URL`; without it, requests are relative and Vite proxies `/api` and `/health` to FastAPI on `127.0.0.1:8000`. It attaches the session bearer token, applies idempotency keys to create requests, clears the session on 401, normalizes API errors, and uses a 12-second timeout.
+## Vercel to Render connection update — 2026-12-02
+
+- `VITE_API_BASE_URL` is read by Vite at build time. The API client now uses `https://cryptocurrency-travel-rule-compliance.onrender.com` for production builds when the variable is unset, blank, or only slashes; an explicit non-empty value still overrides it. Local development keeps relative paths for the Vite `/api` and `/health` proxy.
+- Login posts JSON `{email, password}` to `/api/v1/auth/login`, matching FastAPI's `LoginIn` schema. A clean login sends no bearer token; an existing session token is attached by the shared interceptor. FastAPI CORS supports the JSON OPTIONS preflight and the backend allowlist includes the exact supplied Vercel origin.
+- HTTP 401, 422, and 5xx responses are handled as HTTP responses with their corresponding login, validation, or service messages. A no-response browser error now directs diagnosis to the build URL, CORS allowlist, and network path instead of implying only that FastAPI is stopped.
+- Frontend tests: **66 passed**. `npm.cmd run build` passed with an explicit test override and with `VITE_API_BASE_URL` blank; the resulting bundles contained the override and Render fallback respectively. The existing Three.js chunk-size warning remains.
+- Browser connection to this session was unavailable, and direct outbound requests to the live Vercel and Render hosts were blocked. The deployed bundle, actual OPTIONS response, Render environment value, and real login remain unverified. A stale non-empty `VITE_API_BASE_URL` in Vercel will override the fallback and must be corrected there if it points elsewhere.
+
+The Axios client reads the build-time `VITE_API_BASE_URL`; in development, an empty value leaves requests relative for the Vite proxy. It attaches the session bearer token, applies idempotency keys to create requests, clears the session on 401, normalizes API errors, and uses a 12-second timeout.
 
 ## Connected screens
 

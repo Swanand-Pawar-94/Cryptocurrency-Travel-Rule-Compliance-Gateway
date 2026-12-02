@@ -11,7 +11,7 @@ cd /d "D:\Cryptocurrency Travel Rule Compliance Gateway\frontend"
 npm.cmd run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173`. Install frontend packages once with `npm.cmd install` if `node_modules` is missing. Vite proxies `/api` and `/health` to `http://127.0.0.1:8000`. If needed, `VITE_API_BASE_URL` sets the API base URL. This is a public browser setting; never place `JWT_SECRET` or `ENCRYPTION_KEY` in a `VITE_*` variable.
+Open `http://127.0.0.1:5173`. Install frontend packages once with `npm.cmd install` if `node_modules` is missing. Vite proxies `/api` and `/health` to `http://127.0.0.1:8000`. `VITE_API_BASE_URL` is a public build-time override; production builds use the Render API by default when it is blank. Never place `JWT_SECRET` or `ENCRYPTION_KEY` in a `VITE_*` variable. For a custom backend, configure this variable in Vercel and redeploy so Vite embeds the URL in the bundle.
 
 ## Screens and connected behavior
 

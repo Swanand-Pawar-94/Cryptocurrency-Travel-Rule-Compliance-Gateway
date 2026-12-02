@@ -11,6 +11,8 @@ _TEST_DATABASE_PATH=Path(_TEST_DATABASE_DIR.name)/"test-suite.db"
 os.environ["DATABASE_URL"]=f"sqlite:///{_TEST_DATABASE_PATH.as_posix()}"
 os.environ["APP_ENV"]="test"
 os.environ["DEMO_SEED"]="true"
+VERCEL_PRODUCTION_ORIGIN="https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app"
+os.environ["CORS_ORIGINS"]=f"{VERCEL_PRODUCTION_ORIGIN},http://localhost:5173,http://127.0.0.1:5173"
 os.environ["JWT_SECRET"]="test-only-jwt-signing-secret-at-least-32-bytes"
 from cryptography.fernet import Fernet
 os.environ["ENCRYPTION_KEY"]=Fernet.generate_key().decode()
@@ -74,6 +76,18 @@ def test_health_openapi_and_auth_failures(client):
     cross_origin=client.get("/health",headers={"Origin":"http://localhost:5173"})
     assert preflight.status_code==200
     assert "x-total-count" in cross_origin.headers.get("access-control-expose-headers","").lower()
+
+def test_vercel_origin_login_json_preflight_is_allowed(client):
+    preflight=client.options("/api/v1/auth/login",headers={
+        "Origin":VERCEL_PRODUCTION_ORIGIN,
+        "Access-Control-Request-Method":"POST",
+        "Access-Control-Request-Headers":"content-type",
+    })
+    assert preflight.status_code==200
+    assert preflight.headers["access-control-allow-origin"]==VERCEL_PRODUCTION_ORIGIN
+    assert preflight.headers["access-control-allow-credentials"]=="true"
+    assert "POST" in preflight.headers["access-control-allow-methods"]
+    assert "content-type" in preflight.headers["access-control-allow-headers"].lower()
 
 def test_registration_requires_and_persists_normalized_mobile_number(client):
     base={"email":"phone-user@example.com","password":"a-very-secure-demo-password"}
@@ -153,7 +167,7 @@ def test_production_settings_normalize_render_postgres_and_require_explicit_http
     }
     settings=Settings(database_url="postgres://demo:pw@db.example/northstar?sslmode=require",**common)
     assert settings.database_url=="postgresql+psycopg://demo:pw@db.example/northstar?sslmode=require"
-    assert settings.cors_origins=="https://northstar-demo.vercel.app,https://northstar.example"
+    assert settings.cors_origins==f"https://northstar-demo.vercel.app,https://northstar.example,{VERCEL_PRODUCTION_ORIGIN}"
     assert Settings(database_url="postgresql://demo:pw@db.example/northstar",**common).database_url.startswith("postgresql+psycopg://")
 
     with pytest.raises(ValidationError,match="requires a PostgreSQL"):

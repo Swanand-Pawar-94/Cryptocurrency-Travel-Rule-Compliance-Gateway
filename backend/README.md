@@ -34,7 +34,7 @@ call .venv\Scripts\activate.bat
 python -m pytest -q
 ```
 
-The test suite uses unique temporary SQLite databases, exercises authentication and JWT expiry/signature rejection, VASP isolation, input validation, encryption and integrity, receiver inbox/decisions, idempotency, per-sender reference uniqueness, acknowledgment-gated completion, UTC timestamps, status history, administrator permissions, analytics, exact amount precision and retained legacy-column writes, safe repeatable demo seeding, foreign-key enforcement, SQLite migrations, production configuration, and Docker startup ordering/fail-closed behavior. It verifies migration-created tables including `roles`, the 128-character Alembic version column, resume from a recorded revision, and PostgreSQL's advisory-lock and version-column SQL without connecting to a live server. PostgreSQL amount-backfill SQL is also compiled with the PostgreSQL dialect to ensure numeric-to-numeric conversion. Latest backend result: **46 passed**, with one Starlette/httpx TestClient deprecation warning. It does not drop tables in the configured development database and does not replace an integration run against PostgreSQL.
+The test suite uses unique temporary SQLite databases, exercises authentication and JWT expiry/signature rejection, VASP isolation, input validation, encryption and integrity, receiver inbox/decisions, idempotency, per-sender reference uniqueness, acknowledgment-gated completion, UTC timestamps, status history, administrator permissions, analytics, exact amount precision and retained legacy-column writes, safe repeatable demo seeding, foreign-key enforcement, SQLite migrations, production configuration, CORS preflight, and Docker startup ordering/fail-closed behavior. It verifies migration-created tables including `roles`, the 128-character Alembic version column, resume from a recorded revision, and PostgreSQL's advisory-lock and version-column SQL without connecting to a live server. PostgreSQL amount-backfill SQL is also compiled with the PostgreSQL dialect to ensure numeric-to-numeric conversion. Latest backend result: **47 passed**, with one Starlette/httpx TestClient deprecation warning. It does not drop tables in the configured development database and does not replace an integration run against PostgreSQL.
 
 ## Deployment and limitations
 
@@ -65,12 +65,12 @@ Set these Render environment variables:
 | `DATABASE_URL` | Render PostgreSQL **Internal Database URL** |
 | `JWT_SECRET` | A private random string of at least 32 characters |
 | `ENCRYPTION_KEY` | A private valid Fernet key |
-| `CORS_ORIGINS` | Exact Vercel origin, e.g. `https://your-project.vercel.app`; comma-separate additional exact production origins |
+| `CORS_ORIGINS` | At least one exact HTTPS frontend origin; comma-separate additional exact production origins |
 | `DEMO_SEED` | `false` |
 
 Render's standard `postgres://` and `postgresql://` database URLs are normalized to SQLAlchemy's installed `postgresql+psycopg://` driver. Production configuration rejects SQLite, demo seeding, wildcard CORS, localhost CORS, and non-HTTPS origins. The Docker build context excludes `.env` files, local databases, test files, and demo data. Keep `JWT_SECRET` and `ENCRYPTION_KEY` in Render's secret environment settings; neither belongs in the repository or frontend variables.
 
-For the Vercel frontend, set its existing `VITE_API_BASE_URL` build-time variable to the Render service's HTTPS URL (for example `https://northstar-api.onrender.com`, without a trailing slash), then redeploy Vercel. Add the exact deployed Vercel site origin—not the API URL—to Render's `CORS_ORIGINS`.
+For the Vercel frontend, `VITE_API_BASE_URL` is a build-time override; when unset or blank in a production build, the client defaults to `https://cryptocurrency-travel-rule-compliance.onrender.com`. For another backend, set the variable to that HTTPS API root and redeploy Vercel. Production settings explicitly allow the supplied Northstar Vercel origin `https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app`; configure the exact deployed Vercel site origin—not the API URL—in `CORS_ORIGINS` for any other site origin. No wildcard Vercel origins are used.
 
 Optional settings include `ACCESS_TOKEN_MINUTES`, `REVIEW_THRESHOLD_AMOUNT`, `SUPPORTED_ASSETS`, `SUPPORTED_NETWORKS`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`. Bootstrap credentials are only needed when the service must create its first administrator; the application stores a password hash. Do not set demo credentials or `DEMO_SEED=true` in production.
 

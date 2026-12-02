@@ -1,7 +1,17 @@
 import axios from 'axios'
 
+export const PRODUCTION_API_BASE_URL = 'https://cryptocurrency-travel-rule-compliance.onrender.com'
+
+export function resolveApiBaseUrl(env = import.meta.env) {
+  const configured = typeof env?.VITE_API_BASE_URL === 'string'
+    ? env.VITE_API_BASE_URL.trim()
+    : ''
+  const normalized = configured.replace(/\/+$/, '')
+  return normalized || (env?.PROD ? PRODUCTION_API_BASE_URL : '')
+}
+
 export const api = axios.create({
-  baseURL: (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, ''),
+  baseURL: resolveApiBaseUrl(),
   timeout: 12000,
   headers: { 'Content-Type': 'application/json' },
 })
@@ -19,7 +29,7 @@ api.interceptors.response.use(
       sessionStorage.removeItem('gateway_token')
       window.dispatchEvent(new Event('gateway:session-expired'))
     }
-    if (!error.response) error.userMessage = 'The API could not be reached. Check that FastAPI is running and the API URL is correct.'
+    if (!error.response) error.userMessage = 'The browser received no API response. Check VITE_API_BASE_URL, the API CORS allowlist, and network connectivity.'
     else if (error.response.status === 403) error.userMessage = 'Your account does not have permission to perform this action.'
     else if (error.response.status === 422) {
       const detail = error.response.data?.detail

@@ -5,6 +5,8 @@ from decimal import Decimal
 from typing import Literal
 from urllib.parse import urlsplit
 
+NORTHSTAR_VERCEL_ORIGIN = "https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app"
+
 class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "sqlite:///./travelrule.db"
@@ -81,6 +83,12 @@ class Settings(BaseSettings):
                     or parsed.hostname.lower() in {"localhost", "127.0.0.1", "::1"}
                 ):
                     raise ValueError("CORS_ORIGINS must contain exact HTTPS production origins without wildcards or paths")
+            # Keep this deployment's exact public origin usable even when the
+            # Render environment still contains an older Vercel alias. This is
+            # an exact origin, not a wildcard for Vercel deployments.
+            if NORTHSTAR_VERCEL_ORIGIN not in origins:
+                origins.append(NORTHSTAR_VERCEL_ORIGIN)
+                self.cors_origins = ",".join(origins)
         return self
 
 settings = Settings()

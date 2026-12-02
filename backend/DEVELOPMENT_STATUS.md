@@ -1,5 +1,12 @@
 # Backend development status
 
+## Vercel to Render browser API setup — 2026-12-02
+
+- Production settings now include the exact supplied Vercel origin `https://cryptocurrency-travel-rule-compliance-gateway-o0rgr1om.vercel.app` in the CORS allowlist, while retaining exact-HTTPS validation and rejecting wildcard origins. Existing configured HTTPS origins remain supported.
+- FastAPI's CORS middleware allows credentials, methods, and headers. The OPTIONS preflight for `POST /api/v1/auth/login` with `content-type` is covered by a test using this exact origin. Login expects JSON `{email, password}` and the frontend sends those fields to `/api/v1/auth/login`.
+- Backend: **47 passed**, one existing Starlette/httpx deprecation warning. This includes the production-origin preflight test; it does not contact Render.
+- Live Render/Vercel browser requests and the Vercel project's saved environment variables could not be inspected in this session (browser inventory unavailable and outbound HTTPS blocked). Production login and deployed CORS behavior remain unverified.
+
 ## Alembic revision storage width — 2026-12-02
 
 - Alembic 1.20's default `alembic_version.version_num` is `VARCHAR(32)`, shorter than revision `0007_unique_sender_transaction_reference`. Docker startup now initializes the revision table before Alembic; the Alembic environment repeats the idempotent check under its migration lock. A missing table is created empty with `VARCHAR(128)`; an existing short PostgreSQL column is widened to `VARCHAR(128)`. Existing revision rows are preserved, and no revision is stamped or rewritten. SQLite keeps its local workflow; SQLite ignores the declared varchar length, and new revision tables use length 128.
