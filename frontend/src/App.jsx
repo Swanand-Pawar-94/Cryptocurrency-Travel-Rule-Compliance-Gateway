@@ -6,6 +6,7 @@ import LoginPage from './features/auth/LoginPage'
 import RegisterPage from './features/auth/RegisterPage'
 import UnauthorizedPage from './features/auth/UnauthorizedPage'
 import { Loading } from './components/ui'
+import PublicLandingPage from './features/public/PublicLandingPage'
 
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 const TransactionsPage = lazy(() => import('./features/transactions/TransactionsPage'))
@@ -38,7 +39,7 @@ function AdminGuard({ children }) {
 export default function App() {
   const { user } = useAuth()
   return <Routes>
-    <Route path="/" element={user ? <Navigate to="/dashboard" replace/> : <LoginPage/>}/>
+    <Route path="/" element={user ? <Navigate to="/dashboard" replace/> : <PublicLandingPage/>}/>
     <Route path="/login" element={user ? <Navigate to="/dashboard" replace/> : <LoginPage/>}/>
     <Route path="/register" element={user ? <Navigate to="/dashboard" replace/> : <RegisterPage/>}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
